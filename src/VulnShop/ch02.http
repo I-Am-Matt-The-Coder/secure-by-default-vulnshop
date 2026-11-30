@@ -1,0 +1,46 @@
+### Chapter 2: Broken Access Control. Run with the VS Code REST Client, Rider or Visual Studio.
+@host = http://localhost:5075
+
+### 1. Log in as alice (a normal customer)
+# @name login
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = {{login.response.body.access_token}}
+
+### 2. IDOR: alice reads order 3, which belongs to bob
+GET {{host}}/vulnerable/ch02/orders/3
+Authorization: Bearer {{token}}
+
+### 3. IDOR via query string: alice lists bob's orders
+GET {{host}}/vulnerable/ch02/orders?ownerId=2
+Authorization: Bearer {{token}}
+
+### 4. Missing function-level check: alice lists every user, with emails and roles
+GET {{host}}/vulnerable/ch02/admin/users
+Authorization: Bearer {{token}}
+
+### 5. SSRF: the server fetches an internal URL for alice
+POST {{host}}/vulnerable/ch02/products/import-image
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "url": "http://localhost:5075/internal/diagnostics" }
+
+### Fixed versions: expect 404, 403 and 400
+GET {{host}}/api/orders/3
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/admin/users
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/products/import-image
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "url": "http://169.254.169.254/latest/meta-data/" }

@@ -1,0 +1,41 @@
+# VulnShop
+
+Companion code for the book **[Secure by Default, 2027 Edition: the OWASP Top 10 in ASP.NET Core 10](https://leanpub.com/securebydefaultdotnet)**.
+
+VulnShop is a small ASP.NET Core 10 minimal API shop (EF Core on SQLite, JWT bearer authentication) that is
+**deliberately insecure**. Every chapter of the book adds one vulnerability, shows the attack step by step, fixes it,
+and adds a test that fails on the vulnerable code and passes on the fix.
+
+> **Never deploy VulnShop.** Not to a server, not to a demo environment, not "just for the weekend".
+> Run the attacks only against your own local copy.
+
+## Run it
+Requirements: the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+cd src/VulnShop
+dotnet run --urls http://localhost:5075
+```
+
+On startup it creates `vulnshop.db` and seeds three users (`alice`, `bob`, `admin`, password `<name>-password`).
+Each chapter's requests are in `src/VulnShop/chNN.http`, ready for Visual Studio, Rider or the VS Code REST Client.
+
+## Run the tests
+```bash
+dotnet test
+```
+
+## Find the code for a chapter
+- `// VULNERABLE (chNN)` marks the bug from chapter NN, served under `/vulnerable/chNN/...`.
+- `// FIX (chNN)` marks the fix, served under `/api/...`.
+
+| Chapter | OWASP Top 10 2025 | Status |
+|---|---|---|
+| 2 | A01 Broken Access Control | available |
+| more | one chapter at a time | coming soon |
+
+The explanations, the attacks walked through step by step and the checklists are in the book.
+Follow [@matt_the_coder](https://x.com/matt_the_coder) for new chapters.
+
+## License
+The code is released under the MIT License (see `LICENSE`). The book text is not included and is not licensed here.
