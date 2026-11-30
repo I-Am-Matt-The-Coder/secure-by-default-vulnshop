@@ -1,0 +1,40 @@
+# VulnShop threat model
+
+Living document, built in chapter 1 ("Threat modeling in 30 minutes") and updated by every chapter that fixes a threat.
+`tests/VulnShop.Tests/Ch01ThreatModelTests.cs` reads the table below: every row marked `mitigated` must name a test
+that exists, so the model cannot claim a fix that nobody verifies.
+
+## 1. What are we working on?
+
+- **Browser / mobile app** (untrusted): sends JSON to the API with a bearer token.
+- **VulnShop API** (ASP.NET Core 10 minimal API): `/auth/token`, orders, checkout, admin, product image import.
+- **SQLite database**: users (password hashes), orders (addresses), products (prices).
+- **External image hosts**: fetched by the server when a manager imports a product image.
+- **Configuration**: `appsettings*.json` and environment variables, including the JWT signing key.
+
+Trust boundaries: (B1) internet to API, (B2) API to database, (B3) API to external hosts, (B4) API to configuration and secrets.
+
+## 2-3. What can go wrong, and what are we going to do about it?
+
+Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter named in Notes), `accepted` (risk accepted, reason in Notes).
+
+| ID | STRIDE | Element | Threat | Mitigation | Status | Test | Notes |
+|----|--------|---------|--------|------------|--------|------|-------|
+| T1 | Tampering | Checkout (B1) | The client sends the unit price and pays whatever it wants | Prices come from the catalog; the request carries only product id and quantity | mitigated | Ch01CheckoutTests.Fixed_checkout_prices_items_from_the_catalog | ch01 |
+| T2 | Tampering | Checkout (B1) | Negative or huge quantities lower the total or exhaust stock | Quantity 1-10, at most 20 lines, validated before use | mitigated | Ch01CheckoutTests.Fixed_checkout_rejects_out_of_range_quantities | ch01 |
+| T3 | Spoofing | Checkout (B1) | An order is placed on behalf of another customer | The buyer comes from the token, never from the body | mitigated | Ch01CheckoutTests.Fixed_checkout_assigns_the_order_to_the_caller | ch01 |
+| T4 | Information disclosure | Orders (B1) | A customer reads another customer's order by changing the id (IDOR) | Resource-based authorization, 404 to non-owners | mitigated | Ch02BrokenAccessControlTests.Fixed_customer_gets_404_for_another_customers_order | ch02 |
+| T5 | Elevation of privilege | Admin (B1) | A customer calls admin endpoints directly | `AdminOnly` policy on the server | mitigated | Ch02BrokenAccessControlTests.Fixed_customer_is_forbidden_on_admin_endpoint | ch02 |
+| T6 | Information disclosure | Image import (B3) | SSRF reaches internal endpoints or cloud metadata | Host allowlist, https only, no redirects, connect-time address check | mitigated | Ch02BrokenAccessControlTests.Fixed_image_import_rejects_disallowed_urls_before_any_request | ch02 |
+| T7 | Spoofing | Token issuing (B4) | The JWT signing key leaks from configuration and anyone can mint admin tokens | Key in a secret store, rotation, no key in source control | open | | ch03, ch05 |
+| T8 | Information disclosure | API errors (B1) | Stack traces, Swagger or detailed errors are exposed in production | Per-environment configuration, ProblemDetails | open | | ch03, ch11 |
+| T9 | Spoofing | `/auth/token` (B1) | Password guessing against the login endpoint | Rate limiting, lockout, MFA or passkeys | open | | ch07, ch08 |
+| T10 | Denial of service | Checkout (B1) | A script creates thousands of orders | Rate limiting per user | open | | ch07 |
+| T11 | Repudiation | Orders, admin (B2) | A customer or admin denies an action and nobody can prove it | Security audit log with user, action and time | open | | ch10 |
+| T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit, lock files, package source mapping | open | | ch04 |
+
+## 4. Did we do a good enough job?
+
+- Every `mitigated` row has a test (enforced by `Ch01ThreatModelTests`).
+- Every `open` row names the chapter, or the sprint in a real project, that will close it.
+- Review this file when a feature crosses a trust boundary: new endpoint that takes ids or money, new outbound call, new secret, new role.

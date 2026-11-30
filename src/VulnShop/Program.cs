@@ -5,11 +5,16 @@ using Microsoft.IdentityModel.Tokens;
 using VulnShop.Auth;
 using VulnShop.Data;
 using VulnShop.Features.Admin;
+using VulnShop.Features.Checkout;
 using VulnShop.Features.Orders;
 using VulnShop.Features.Products;
 using VulnShop.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Chapter 3: one flag switches between the misconfigured and the hardened setup.
+var hardened = builder.Configuration.IsHardeningEnabled();
+if (hardened) builder.AddHardenedDefaults(); else builder.AddMisconfiguredDefaults();
 
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("VulnShop") ?? "Data Source=vulnshop.db"));
@@ -50,13 +55,19 @@ using (var scope = app.Services.CreateScope())
     AppDbContext.Seed(db);
 }
 
+if (hardened) app.UseHardenedPipeline(); else app.UseMisconfiguredPipeline();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapTokenEndpoints();
-app.MapInternalEndpoints();
+app.MapCatalogEndpoints();
+if (hardened) app.MapHardenedInfrastructure(); else app.MapMisconfiguredInfrastructure();
 
 // Vulnerable versions, one group per chapter, so every attack in the book can be replayed.
+var vulnerableCh01 = app.MapGroup("/vulnerable/ch01").RequireAuthorization();
+vulnerableCh01.MapVulnerableCheckout();
+
 var vulnerable = app.MapGroup("/vulnerable/ch02").RequireAuthorization();
 vulnerable.MapVulnerableOrderEndpoints();
 vulnerable.MapVulnerableAdminEndpoints();
@@ -67,6 +78,7 @@ var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
 api.MapAdminEndpoints();
 api.MapImageImport();
+api.MapCheckout();
 
 app.Run();
 

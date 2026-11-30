@@ -10,17 +10,24 @@ using VulnShop.Features.Products;
 
 namespace VulnShop.Tests;
 
-public sealed class VulnShopFactory : WebApplicationFactory<Program>
+public class VulnShopFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"vulnshop-{Guid.NewGuid():N}.db");
 
     /// <summary>Records every URL the vulnerable endpoint fetches, instead of touching the network.</summary>
     public RecordingHandler NaiveOutbound { get; } = new();
 
+    /// <summary>The ASP.NET Core environment the app runs in. Chapter 3 tests override it with "Production".</summary>
+    protected virtual string EnvironmentName => "Development";
+
+    /// <summary>Extra configuration values, applied on top of appsettings.</summary>
+    protected virtual IReadOnlyDictionary<string, string> Settings => new Dictionary<string, string>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:VulnShop", $"Data Source={_dbPath}");
+        foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
             services.AddHttpClient(ImageImportEndpoints.NaiveClient)
                 .ConfigurePrimaryHttpMessageHandler(() => NaiveOutbound));

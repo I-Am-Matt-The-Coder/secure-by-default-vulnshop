@@ -1,0 +1,27 @@
+### Chapter 3: Security Misconfiguration. Run with the VS Code REST Client, Rider or Visual Studio.
+# Start VulnShop the way it would run in production, with the chapter 3 hardening switched OFF:
+#   dotnet run --no-launch-profile -- --urls http://localhost:5075 --environment Production \
+#     --Hardening:Enabled=false --Jwt:SigningKey=local-demo-key-0123456789-0123456789-0123456789
+# Then restart it without --Hardening:Enabled=false and run the same requests against the hardened pipeline.
+@host = http://localhost:5075
+
+### 1. An unexpected input: the error response shows the stack trace, file paths and line numbers
+GET {{host}}/api/products?sort=cheapest
+
+### 2. The OpenAPI document: a map of every route, internal ones included, no token needed
+GET {{host}}/openapi/v1.json
+
+### 3. CORS preflight from a site we have never heard of
+OPTIONS {{host}}/api/orders
+Origin: https://evil.example
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### 4. CORS preflight from the real shop front end
+OPTIONS {{host}}/api/orders
+Origin: https://shop.vulnshop.test
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### 5. Any response: compare the headers of the two configurations
+GET {{host}}/api/products

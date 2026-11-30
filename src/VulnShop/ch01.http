@@ -1,0 +1,49 @@
+### Chapter 1: Threat modeling in 30 minutes. Run with the VS Code REST Client, Rider or Visual Studio.
+@host = http://localhost:5075
+
+### 1. Log in as alice (a normal customer)
+# @name login
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = {{login.response.body.access_token}}
+
+### 2. Honest checkout, as the front end sends it (keyboard 89.00 + two mugs 12.50)
+POST {{host}}/vulnerable/ch01/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1, "unitPrice": 89.00 }, { "productId": 3, "quantity": 2, "unitPrice": 12.50 } ],
+  "shippingAddress": "Via Roma 1, Milano" }
+
+### 3. T1, price tampering: the same keyboard for one cent
+POST {{host}}/vulnerable/ch01/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1, "unitPrice": 0.01 } ], "shippingAddress": "Via Roma 1, Milano" }
+
+### 4. T2, quantity tampering: a negative line cancels the bill
+POST {{host}}/vulnerable/ch01/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1, "unitPrice": 89.00 }, { "productId": 2, "quantity": -9, "unitPrice": 9.90 } ],
+  "shippingAddress": "Via Roma 1, Milano" }
+
+### 5. Fixed: the price in the body is ignored, the total comes from the catalog (89.00)
+POST {{host}}/api/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1, "unitPrice": 0.01 } ], "shippingAddress": "Via Roma 1, Milano" }
+
+### 6. Fixed: a negative quantity is rejected with 400 and a validation problem
+POST {{host}}/api/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 }, { "productId": 2, "quantity": -9 } ], "shippingAddress": "Via Roma 1, Milano" }
