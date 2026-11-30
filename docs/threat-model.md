@@ -9,6 +9,7 @@ that exists, so the model cannot claim a fix that nobody verifies.
 - **Browser / mobile app** (untrusted): sends JSON to the API with a bearer token.
 - **VulnShop API** (ASP.NET Core 10 minimal API): `/auth/token`, orders, checkout, admin, product image import.
 - **SQLite database**: users (password hashes), orders (addresses), products (prices).
+- **Receipt links**: anonymous "share your receipt" URLs that carry a token instead of a login.
 - **External image hosts**: fetched by the server when a manager imports a product image.
 - **Configuration**: `appsettings*.json` and environment variables, including the JWT signing key.
 
@@ -26,12 +27,14 @@ Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter 
 | T4 | Information disclosure | Orders (B1) | A customer reads another customer's order by changing the id (IDOR) | Resource-based authorization, 404 to non-owners | mitigated | Ch02BrokenAccessControlTests.Fixed_customer_gets_404_for_another_customers_order | ch02 |
 | T5 | Elevation of privilege | Admin (B1) | A customer calls admin endpoints directly | `AdminOnly` policy on the server | mitigated | Ch02BrokenAccessControlTests.Fixed_customer_is_forbidden_on_admin_endpoint | ch02 |
 | T6 | Information disclosure | Image import (B3) | SSRF reaches internal endpoints or cloud metadata | Host allowlist, https only, no redirects, connect-time address check | mitigated | Ch02BrokenAccessControlTests.Fixed_image_import_rejects_disallowed_urls_before_any_request | ch02 |
-| T7 | Spoofing | Token issuing (B4) | The JWT signing key leaks from configuration and anyone can mint admin tokens | Key in a secret store, rotation, no key in source control | open | | ch03, ch05 |
+| T7 | Spoofing | Token issuing (B4) | The JWT signing key leaks from configuration and anyone can mint admin tokens | Key from a secret store (user secrets, environment, Key Vault); startup refuses missing, short or published keys outside Development | mitigated | Ch05SigningKeyTests.Fixed_app_refuses_to_start_with_the_published_development_key | ch03, ch05 |
 | T8 | Information disclosure | API errors (B1) | Stack traces, Swagger or detailed errors are exposed in production | Per-environment configuration, ProblemDetails | open | | ch03, ch11 |
 | T9 | Spoofing | `/auth/token` (B1) | Password guessing against the login endpoint | Rate limiting, lockout, MFA or passkeys | open | | ch07, ch08 |
 | T10 | Denial of service | Checkout (B1) | A script creates thousands of orders | Rate limiting per user | open | | ch07 |
 | T11 | Repudiation | Orders, admin (B2) | A customer or admin denies an action and nobody can prove it | Security audit log with user, action and time | open | | ch10 |
 | T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit as build errors, lock files, package source mapping | mitigated | Ch04SupplyChainTests.Fixed_config_restores_the_internal_package | ch04 |
+| T13 | Information disclosure | Users table (B2) | A leaked database reveals passwords, because they are stored as fast unsalted hashes | Identity PasswordHasher (salted PBKDF2); legacy hashes upgraded at login | mitigated | Ch05CryptographicFailuresTests.Fixed_registration_stores_salted_pbkdf2_hashes | ch05 |
+| T14 | Information disclosure | Receipt links (B1) | A shared receipt link is edited to open another customer's receipt and address | Data Protection time-limited tokens with a purpose string | mitigated | Ch05CryptographicFailuresTests.Fixed_forged_receipt_token_returns_404 | ch05 |
 
 ## 4. Did we do a good enough job?
 

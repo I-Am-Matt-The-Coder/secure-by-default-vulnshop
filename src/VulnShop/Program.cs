@@ -1,13 +1,17 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using VulnShop.Auth;
 using VulnShop.Data;
+using VulnShop.Features.Accounts;
 using VulnShop.Features.Admin;
 using VulnShop.Features.Checkout;
 using VulnShop.Features.Orders;
 using VulnShop.Features.Products;
+using VulnShop.Features.Receipts;
 using VulnShop.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +19,17 @@ var builder = WebApplication.CreateBuilder(args);
 // Chapter 3: one flag switches between the misconfigured and the hardened setup.
 var hardened = builder.Configuration.IsHardeningEnabled();
 if (hardened) builder.AddHardenedDefaults(); else builder.AddMisconfiguredDefaults();
+
+// FIX (ch05): outside Development, refuse to start with a missing, short or published JWT signing key.
+if (hardened) builder.Services.AddSigningKeyValidation(builder.Configuration);
+
+// FIX (ch05): salted, slow password hashes; legacy SHA-256 hashes are upgraded at the next login.
+builder.Services.AddSingleton<IPasswordHasher<User>, LegacyAwarePasswordHasher>();
+
+// FIX (ch05): one application name and, when configured, a shared key ring that survives restarts and deploys.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("VulnShop");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("VulnShop") ?? "Data Source=vulnshop.db"));
@@ -73,12 +88,18 @@ vulnerable.MapVulnerableOrderEndpoints();
 vulnerable.MapVulnerableAdminEndpoints();
 vulnerable.MapVulnerableImageImport();
 
+var vulnerableCh05 = app.MapGroup("/vulnerable/ch05").RequireAuthorization();
+vulnerableCh05.MapVulnerableRegistration();
+vulnerableCh05.MapVulnerableReceipts();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
 api.MapAdminEndpoints();
 api.MapImageImport();
 api.MapCheckout();
+api.MapRegistration();
+api.MapReceipts();
 
 app.Run();
 

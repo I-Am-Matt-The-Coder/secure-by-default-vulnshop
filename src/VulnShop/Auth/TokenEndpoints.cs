@@ -14,13 +14,21 @@ public static class TokenEndpoints
 {
     public static void MapTokenEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/auth/token", async (LoginRequest request, AppDbContext db, IConfiguration config) =>
+        app.MapPost("/auth/token", async (LoginRequest request, AppDbContext db, IConfiguration config, IPasswordHasher<User> hasher) =>
         {
             var user = await db.Users.SingleOrDefaultAsync(u => u.UserName == request.UserName);
             if (user is null) return Results.Unauthorized();
 
-            var result = new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, request.Password);
+            var result = hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (result == PasswordVerificationResult.Failed) return Results.Unauthorized();
+
+            // FIX (ch05): the password was right but the hash is old (legacy SHA-256 or fewer iterations):
+            // this is the only moment we know the plain password, so store a modern hash now.
+            if (result == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                user.PasswordHash = hasher.HashPassword(user, request.Password);
+                await db.SaveChangesAsync();
+            }
 
             var descriptor = new SecurityTokenDescriptor
             {
@@ -40,7 +48,8 @@ public static class TokenEndpoints
         }).AllowAnonymous();
     }
 
-    // Chapter 5 (Cryptographic Failures) explains where this key should really live.
+    // The key comes from configuration: user secrets in Development, an environment variable or Key Vault
+    // in production (chapter 5). JwtSigningKeyValidator refuses missing, short or published keys at startup.
     public static SymmetricSecurityKey SigningKey(IConfiguration config) =>
         new(Encoding.UTF8.GetBytes(config["Jwt:SigningKey"]
             ?? throw new InvalidOperationException("Jwt:SigningKey is not configured.")));

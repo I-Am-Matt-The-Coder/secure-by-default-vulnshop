@@ -39,6 +39,7 @@ dotnet test
 | 2 | A01 Broken Access Control | available |
 | 3 | A02 Security Misconfiguration | available |
 | 4 | A03 Software Supply Chain Failures (`nuget.config`, `Directory.Build.props`, `samples/ch04-supply-chain`) | available |
+| 5 | A04 Cryptographic Failures (`samples/ch05-crypto`: forged token and cracking scripts) | available |
 | more | one chapter at a time | coming soon |
 
 The explanations, the attacks walked through step by step and the checklists are in the book.

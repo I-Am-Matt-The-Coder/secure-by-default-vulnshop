@@ -1,0 +1,42 @@
+### Chapter 5: Cryptographic Failures. Run with the VS Code REST Client, Rider or Visual Studio.
+@host = http://localhost:5075
+
+### 1. Log in as alice (a normal customer)
+# @name login
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = {{login.response.body.access_token}}
+
+### 2. Alice shares the receipt of her order 1 (vulnerable version)
+POST {{host}}/vulnerable/ch05/orders/1/share
+Authorization: Bearer {{token}}
+
+### 3. The token is Base64 of "order:1". Base64 of "order:3" opens bob's receipt, no login needed
+GET {{host}}/vulnerable/ch05/receipts/b3JkZXI6Mw
+
+### 4. Fixed version: the token is protected by Data Protection
+# @name share
+POST {{host}}/api/orders/1/share
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}{{share.response.body.url}}
+
+### 5. The forged token gets 404 on the fixed endpoint
+GET {{host}}/api/receipts/b3JkZXI6Mw
+
+### 6. Vulnerable registration: the password is stored as one unsalted SHA-256
+POST {{host}}/vulnerable/ch05/register
+Content-Type: application/json
+
+{ "userName": "dave", "email": "dave@vulnshop.test", "password": "Summer2026!" }
+
+### 7. Fixed registration: salted PBKDF2 from ASP.NET Core Identity
+POST {{host}}/api/register
+Content-Type: application/json
+
+{ "userName": "erin", "email": "erin@vulnshop.test", "password": "Summer2026!" }
