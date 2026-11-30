@@ -1,0 +1,16 @@
+# FIX (ch04): weekly update pull requests for NuGet packages.
+# Security updates for known advisories are a separate setting in the repository's
+# "Code security" page and are not delayed by the cooldown below.
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+    groups:
+      aspnetcore:
+        patterns:
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.EntityFrameworkCore*"

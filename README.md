@@ -30,12 +30,15 @@ dotnet test
 - `// FIX (chNN)` marks the fix, served under `/api/...`.
 - Chapter 3 is about configuration, so both versions can't run side by side: set `Hardening:Enabled` to `false`
   (for example `dotnet run --Hardening:Enabled=false`) to start the misconfigured app, `true` (the default) for the fix.
+- Chapter 4 is about the build, so its fix lives in the repository's `nuget.config` and `Directory.Build.props`.
+  Run the dependency confusion demo offline with `samples/ch04-supply-chain/attack.sh vulnerable` (or `fixed`).
 
 | Chapter | OWASP Top 10 2025 | Status |
 |---|---|---|
 | 1 | Threat modeling in 30 minutes (`docs/threat-model.md`) | available |
 | 2 | A01 Broken Access Control | available |
 | 3 | A02 Security Misconfiguration | available |
+| 4 | A03 Software Supply Chain Failures (`nuget.config`, `Directory.Build.props`, `samples/ch04-supply-chain`) | available |
 | more | one chapter at a time | coming soon |
 
 The explanations, the attacks walked through step by step and the checklists are in the book.

@@ -31,7 +31,7 @@ Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter 
 | T9 | Spoofing | `/auth/token` (B1) | Password guessing against the login endpoint | Rate limiting, lockout, MFA or passkeys | open | | ch07, ch08 |
 | T10 | Denial of service | Checkout (B1) | A script creates thousands of orders | Rate limiting per user | open | | ch07 |
 | T11 | Repudiation | Orders, admin (B2) | A customer or admin denies an action and nobody can prove it | Security audit log with user, action and time | open | | ch10 |
-| T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit, lock files, package source mapping | open | | ch04 |
+| T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit as build errors, lock files, package source mapping | mitigated | Ch04SupplyChainTests.Fixed_config_restores_the_internal_package | ch04 |
 
 ## 4. Did we do a good enough job?
 

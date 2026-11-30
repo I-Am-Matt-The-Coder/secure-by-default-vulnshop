@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- FIX (ch04): supply chain settings shared by every project in the repository. -->
+  <PropertyGroup>
+    <!-- Audit direct AND transitive packages during restore (already the default for net10.0, stated on purpose). -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- Low and moderate advisories stay warnings; high and critical break the build. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+
+    <!-- Record exact versions and content hashes in packages.lock.json... -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- ...and on CI refuse to restore anything that does not match it. -->
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+
+</Project>

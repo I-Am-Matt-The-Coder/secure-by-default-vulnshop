@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A small internal service that depends on the company's private pricing package.
+       Chapter 4 restores it against two local folders that play the roles of
+       the internal feed and the public feed (see attack.sh). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- VULNERABLE (ch04): a floating version asks NuGet for "the highest 1.x it can find",
+         on every configured source. Fine on a single trusted feed, dangerous with two. -->
+    <PackageReference Include="Contoso.Pricing" Version="1.*" />
+  </ItemGroup>
+
+</Project>
