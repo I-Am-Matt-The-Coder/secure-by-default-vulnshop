@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<User> Users => Set<User>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             new Product { Name = "Mechanical keyboard", Price = 89.00m },
             new Product { Name = "USB-C cable", Price = 9.90m },
             new Product { Name = "Developer mug", Price = 12.50m });
+        db.SaveChanges();
+
+        // Product reviews used in chapter 6.
+        db.Reviews.Add(new Review { ProductId = 3, Author = "bob", Text = "Holds a whole sprint of coffee.", CreatedAt = now });
         db.SaveChanges();
     }
 }

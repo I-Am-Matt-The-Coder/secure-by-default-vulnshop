@@ -1,0 +1,19 @@
+@* FIX (ch06): Razor encodes every @value. A review containing <script> is shown as text, never run. *@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Reviews: @ProductName</title></head>
+<body>
+    <h1>Reviews for @ProductName</h1>
+    <ul>
+        @foreach (var review in Reviews)
+        {
+            <li><strong>@review.Author</strong>: @review.Text</li>
+        }
+    </ul>
+</body>
+</html>
+
+@code {
+    [Parameter] public required string ProductName { get; set; }
+    [Parameter] public required IReadOnlyList<ReviewDto> Reviews { get; set; }
+}

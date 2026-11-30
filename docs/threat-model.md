@@ -35,6 +35,9 @@ Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter 
 | T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit as build errors, lock files, package source mapping | mitigated | Ch04SupplyChainTests.Fixed_config_restores_the_internal_package | ch04 |
 | T13 | Information disclosure | Users table (B2) | A leaked database reveals passwords, because they are stored as fast unsalted hashes | Identity PasswordHasher (salted PBKDF2); legacy hashes upgraded at login | mitigated | Ch05CryptographicFailuresTests.Fixed_registration_stores_salted_pbkdf2_hashes | ch05 |
 | T14 | Information disclosure | Receipt links (B1) | A shared receipt link is edited to open another customer's receipt and address | Data Protection time-limited tokens with a purpose string | mitigated | Ch05CryptographicFailuresTests.Fixed_forged_receipt_token_returns_404 | ch05 |
+| T15 | Information disclosure | Product search (B2) | Search text or sort column is pasted into SQL and returns or changes other tables | `FromSql` with parameters, sort column from an allowlist, length limit | mitigated | Ch06InjectionTests.Fixed_search_treats_the_payload_as_text | ch06 |
+| T16 | Tampering | Review page (B1) | A review containing markup runs script in other customers' browsers (stored XSS) | Razor component output encoding, CSP from chapter 3 | mitigated | Ch06InjectionTests.Fixed_review_page_encodes_the_script | ch06 |
+| T17 | Elevation of privilege | Order export (B4) | The archive name runs a shell command on the server | No shell: strict name pattern, archive built in-process | mitigated | Ch06InjectionTests.Fixed_export_rejects_a_name_with_shell_characters | ch06 |
 
 ## 4. Did we do a good enough job?
 

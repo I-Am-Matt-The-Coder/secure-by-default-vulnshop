@@ -40,6 +40,7 @@ dotnet test
 | 3 | A02 Security Misconfiguration | available |
 | 4 | A03 Software Supply Chain Failures (`nuget.config`, `Directory.Build.props`, `samples/ch04-supply-chain`) | available |
 | 5 | A04 Cryptographic Failures (`samples/ch05-crypto`: forged token and cracking scripts) | available |
+| 6 | A05 Injection (`src/VulnShop/ch06.http`: SQL injection, stored XSS, command injection) | available |
 | more | one chapter at a time | coming soon |
 
 The explanations, the attacks walked through step by step and the checklists are in the book.

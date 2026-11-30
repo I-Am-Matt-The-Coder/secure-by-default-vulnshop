@@ -25,3 +25,12 @@ public sealed class Product
     public required string Name { get; set; }
     public decimal Price { get; set; }
 }
+
+public sealed class Review
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public required string Author { get; set; }
+    public required string Text { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

@@ -12,6 +12,7 @@ using VulnShop.Features.Checkout;
 using VulnShop.Features.Orders;
 using VulnShop.Features.Products;
 using VulnShop.Features.Receipts;
+using VulnShop.Features.Reviews;
 using VulnShop.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,9 @@ builder.Services.AddSingleton<IPasswordHasher<User>, LegacyAwarePasswordHasher>(
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("VulnShop");
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+// Chapter 6: the reviews page is a Razor component rendered from a minimal API endpoint.
+builder.Services.AddRazorComponents();
 
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("VulnShop") ?? "Data Source=vulnshop.db"));
@@ -92,6 +96,11 @@ var vulnerableCh05 = app.MapGroup("/vulnerable/ch05").RequireAuthorization();
 vulnerableCh05.MapVulnerableRegistration();
 vulnerableCh05.MapVulnerableReceipts();
 
+var vulnerableCh06 = app.MapGroup("/vulnerable/ch06").RequireAuthorization();
+vulnerableCh06.MapVulnerableSearch();
+vulnerableCh06.MapVulnerableReviewPage();
+vulnerableCh06.MapVulnerableExport();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -100,6 +109,10 @@ api.MapImageImport();
 api.MapCheckout();
 api.MapRegistration();
 api.MapReceipts();
+api.MapSearch();
+api.MapReviewSubmission();
+api.MapReviewPage();
+api.MapExport();
 
 app.Run();
 
