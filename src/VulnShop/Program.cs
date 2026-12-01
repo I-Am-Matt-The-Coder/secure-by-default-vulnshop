@@ -9,6 +9,7 @@ using VulnShop.Data;
 using VulnShop.Features.Accounts;
 using VulnShop.Features.Admin;
 using VulnShop.Features.Checkout;
+using VulnShop.Features.Coupons;
 using VulnShop.Features.Orders;
 using VulnShop.Features.Products;
 using VulnShop.Features.Receipts;
@@ -60,6 +61,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.OrderOwner, p => p.AddRequirements(new OrderOwnerRequirement()));
 builder.Services.AddSingleton<IAuthorizationHandler, OrderOwnerHandler>();
 
+// FIX (ch07): per-user rate limits for the endpoints a script would love to call in a loop.
+builder.Services.AddVulnShopRateLimits(builder.Configuration);
+
 builder.Services.Configure<OutboundUrlOptions>(builder.Configuration.GetSection("OutboundUrls"));
 builder.Services.AddHttpClient(ImageImportEndpoints.NaiveClient);
 builder.Services.AddHttpClient(ImageImportEndpoints.HardenedClient, c => c.Timeout = TimeSpan.FromSeconds(10))
@@ -78,6 +82,8 @@ if (hardened) app.UseHardenedPipeline(); else app.UseMisconfiguredPipeline();
 
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication, so the limiter can partition by user.
+app.UseRateLimiter();
 
 app.MapTokenEndpoints();
 app.MapCatalogEndpoints();
@@ -101,6 +107,9 @@ vulnerableCh06.MapVulnerableSearch();
 vulnerableCh06.MapVulnerableReviewPage();
 vulnerableCh06.MapVulnerableExport();
 
+var vulnerableCh07 = app.MapGroup("/vulnerable/ch07").RequireAuthorization();
+vulnerableCh07.MapVulnerableCoupons();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -113,6 +122,7 @@ api.MapSearch();
 api.MapReviewSubmission();
 api.MapReviewPage();
 api.MapExport();
+api.MapCoupons();
 
 app.Run();
 
