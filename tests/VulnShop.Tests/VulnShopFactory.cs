@@ -27,6 +27,8 @@ public class VulnShopFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:VulnShop", $"Data Source={_dbPath}");
+        // Chapter 8 limits logins per client address; every test client shares one address, so the default is generous.
+        builder.UseSetting("RateLimits:Login:PermitLimit", "1000");
         foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
             services.AddHttpClient(ImageImportEndpoints.NaiveClient)

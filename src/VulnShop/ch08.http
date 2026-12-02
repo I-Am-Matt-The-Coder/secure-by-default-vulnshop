@@ -1,0 +1,53 @@
+### Chapter 8: Authentication Failures. Run with the VS Code REST Client, Rider or Visual Studio.
+### Delete vulnshop.db first if you ran an earlier chapter: the users table has two new lockout columns.
+@host = http://localhost:5075
+
+### 1. Enumeration: an unknown user gets 404 "No user called 'mallory'."
+POST {{host}}/vulnerable/ch08/auth/token
+Content-Type: application/json
+
+{ "userName": "mallory", "password": "x" }
+
+### 2. ...and a known one gets 401 "Wrong password."
+POST {{host}}/vulnerable/ch08/auth/token
+Content-Type: application/json
+
+{ "userName": "bob", "password": "x" }
+
+### 3. No lockout: after any number of wrong guesses the right one still works (200, a 7-day token)
+POST {{host}}/vulnerable/ch08/auth/token
+Content-Type: application/json
+
+{ "userName": "bob", "password": "bob-password" }
+
+### 4. A forged, unsigned admin token ("alg": "none", empty signature) opens the vulnerable admin list
+GET {{host}}/vulnerable/ch08/admin/users
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIiwibmFtZSI6ImFsaWNlIiwicm9sZSI6IkFkbWluIiwiZXhwIjo0MTAyNDQ0ODAwfQ.
+
+### 5. Fixed: the same forged token gets 401
+GET {{host}}/api/admin/users
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIiwibmFtZSI6ImFsaWNlIiwicm9sZSI6IkFkbWluIiwiZXhwIjo0MTAyNDQ0ODAwfQ.
+
+### 6. Fixed: unknown user and wrong password get the same empty 401
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "mallory", "password": "x" }
+
+###
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "x" }
+
+### 7. Fixed: run the wrong password five times, then this one: still 401 for 5 minutes (alice is locked)
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+### 8. Fixed: more than 10 attempts in a minute from this machine get 429 with Retry-After
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Summer2026!" }

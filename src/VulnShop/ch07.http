@@ -1,0 +1,70 @@
+### Chapter 7: Insecure Design. Run with the VS Code REST Client, Rider or Visual Studio.
+### Delete vulnshop.db first if you ran an earlier chapter: the coupon tables are new.
+@host = http://localhost:5075
+
+### Log in as alice
+# @name login
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = {{login.response.body.access_token}}
+
+### 1. Stacking: ten WELCOME10 on one keyboard (89.00) -> total 0
+POST {{host}}/vulnerable/ch07/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano",
+  "couponCodes": [ "WELCOME10", "WELCOME10", "WELCOME10", "WELCOME10", "WELCOME10",
+                   "WELCOME10", "WELCOME10", "WELCOME10", "WELCOME10", "WELCOME10" ] }
+
+### 2. Reuse: "once per customer" works every time (run it twice)
+POST {{host}}/vulnerable/ch07/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano", "couponCodes": [ "WELCOME10" ] }
+
+### 3. The coupon oracle: is VIP-4821 a valid code? (bob's personal coupon)
+GET {{host}}/vulnerable/ch07/coupons/VIP-4821
+Authorization: Bearer {{token}}
+
+### 4. ...and alice uses it: 44.50
+POST {{host}}/vulnerable/ch07/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano", "couponCodes": [ "VIP-4821" ] }
+
+### 5. Fixed: one coupon, once. First call 80.10, second call 409 Conflict
+POST {{host}}/api/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano", "couponCode": "WELCOME10" }
+
+### 6. Fixed: the stacking payload is ignored, full price
+POST {{host}}/api/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano",
+  "couponCodes": [ "WELCOME10", "WELCOME10", "WELCOME10" ] }
+
+### 7. Fixed: bob's coupon is "not valid" for alice (400), and the check says 404
+POST {{host}}/api/checkout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ], "shippingAddress": "Via Roma 1, Milano", "couponCode": "VIP-4821" }
+
+###
+GET {{host}}/api/coupons/VIP-4821
+Authorization: Bearer {{token}}
+
+### 8. Fixed: run this six times within a minute; the sixth answer is 429 with Retry-After
+GET {{host}}/api/coupons/VIP-0000
+Authorization: Bearer {{token}}

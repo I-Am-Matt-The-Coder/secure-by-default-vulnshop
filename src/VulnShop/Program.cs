@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using VulnShop.Auth;
 using VulnShop.Data;
 using VulnShop.Features.Accounts;
 using VulnShop.Features.Admin;
 using VulnShop.Features.Checkout;
+using VulnShop.Features.Coupons;
 using VulnShop.Features.Orders;
 using VulnShop.Features.Products;
 using VulnShop.Features.Receipts;
@@ -38,20 +38,19 @@ builder.Services.AddRazorComponents();
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("VulnShop") ?? "Data Source=vulnshop.db"));
 
-builder.Services
+var authentication = builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
         o.MapInboundClaims = false; // keep "sub", "name" and "role" as they are in the token
-        o.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = TokenEndpoints.SigningKey(builder.Configuration),
-            NameClaimType = "name",
-            RoleClaimType = "role",
-        };
+        // FIX (ch08): algorithm, issuer, audience, lifetime and a short clock skew, all stated explicitly.
+        o.TokenValidationParameters = JwtValidation.Strict(builder.Configuration);
     });
+// VULNERABLE (ch08): a second bearer scheme that validates nothing, used only by /vulnerable/ch08.
+authentication.AddNaiveJwtScheme();
+
+// Chapter 8: the lockout clock. Tests can replace it.
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuthorizationBuilder()
     // FIX (ch02): deny by default. Every endpoint needs an authenticated user unless it opts out with AllowAnonymous().
@@ -59,6 +58,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.AdminOnly, p => p.RequireRole("Admin"))
     .AddPolicy(Policies.OrderOwner, p => p.AddRequirements(new OrderOwnerRequirement()));
 builder.Services.AddSingleton<IAuthorizationHandler, OrderOwnerHandler>();
+
+// FIX (ch07): per-user rate limits for the endpoints a script would love to call in a loop.
+builder.Services.AddVulnShopRateLimits(builder.Configuration);
 
 builder.Services.Configure<OutboundUrlOptions>(builder.Configuration.GetSection("OutboundUrls"));
 builder.Services.AddHttpClient(ImageImportEndpoints.NaiveClient);
@@ -78,6 +80,8 @@ if (hardened) app.UseHardenedPipeline(); else app.UseMisconfiguredPipeline();
 
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication, so the limiter can partition by user.
+app.UseRateLimiter();
 
 app.MapTokenEndpoints();
 app.MapCatalogEndpoints();
@@ -101,6 +105,13 @@ vulnerableCh06.MapVulnerableSearch();
 vulnerableCh06.MapVulnerableReviewPage();
 vulnerableCh06.MapVulnerableExport();
 
+var vulnerableCh07 = app.MapGroup("/vulnerable/ch07").RequireAuthorization();
+vulnerableCh07.MapVulnerableCoupons();
+
+var vulnerableCh08 = app.MapGroup("/vulnerable/ch08").RequireNaiveJwt();
+vulnerableCh08.MapVulnerableLogin();
+vulnerableCh08.MapVulnerableTokenEndpoints();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -113,6 +124,8 @@ api.MapSearch();
 api.MapReviewSubmission();
 api.MapReviewPage();
 api.MapExport();
+api.MapCoupons();
+api.MapMe();
 
 app.Run();
 

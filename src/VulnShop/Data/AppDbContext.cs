@@ -9,6 +9,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<CouponRedemption> CouponRedemptions => Set<CouponRedemption>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +18,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         // SQLite has no native decimal type; store as double for the demo.
         modelBuilder.Entity<Order>().Property(o => o.Total).HasConversion<double>();
         modelBuilder.Entity<Product>().Property(p => p.Price).HasConversion<double>();
+
+        modelBuilder.Entity<Coupon>().HasIndex(c => c.Code).IsUnique();
+        // FIX (ch07): "once per customer" is a business rule, so the database enforces it.
+        // Two concurrent checkouts with the same coupon cannot both insert this row.
+        modelBuilder.Entity<CouponRedemption>().HasIndex(r => new { r.CouponId, r.UserId }).IsUnique();
     }
 
     public static void Seed(AppDbContext db)
@@ -52,6 +59,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         // Product reviews used in chapter 6.
         db.Reviews.Add(new Review { ProductId = 3, Author = "bob", Text = "Holds a whole sprint of coffee.", CreatedAt = now });
+        db.SaveChanges();
+
+        // Coupons used in chapter 7: one welcome coupon for everybody, one personal coupon sent to bob by email.
+        db.Coupons.AddRange(
+            new Coupon { Code = "WELCOME10", PercentOff = 10 },
+            new Coupon { Code = "VIP-4821", PercentOff = 50, AssignedToUserId = bob.Id });
         db.SaveChanges();
     }
 }

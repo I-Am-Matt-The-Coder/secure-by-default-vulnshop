@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using VulnShop.Auth;
 using VulnShop.Data;
+using VulnShop.Features.Coupons;
+using VulnShop.Security;
 
 namespace VulnShop.Features.Checkout;
 
@@ -10,7 +12,8 @@ public sealed record VulnerableCheckoutRequest(IReadOnlyList<VulnerableCartLine>
 
 // What the fixed endpoint accepts: what the customer wants, never what it costs.
 public sealed record CartLine(int ProductId, int Quantity);
-public sealed record CheckoutRequest(IReadOnlyList<CartLine> Items, string ShippingAddress);
+// Chapter 7 adds one optional coupon code. One, not a list: stacking is a business decision, not a default.
+public sealed record CheckoutRequest(IReadOnlyList<CartLine> Items, string ShippingAddress, string? CouponCode = null);
 
 public sealed record CheckoutResult(int OrderId, decimal Total);
 
@@ -47,43 +50,82 @@ public static class CheckoutEndpoints
         // and every number that crosses the trust boundary is validated before we use it.
         group.MapPost("/checkout", async (CheckoutRequest request, AppDbContext db, HttpContext http) =>
         {
-            if (Validate(request) is { } error)
+            if (Validate(request.Items, request.ShippingAddress) is { } error)
                 return Results.ValidationProblem(error);
 
-            var ids = request.Items.Select(i => i.ProductId).Distinct().ToList();
-            var prices = await db.Products
-                .Where(p => ids.Contains(p.Id))
-                .ToDictionaryAsync(p => p.Id, p => p.Price);
-
-            if (prices.Count != ids.Count)
+            var subtotal = await SubtotalAsync(request.Items, db);
+            if (subtotal is null)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["items"] = ["One or more products do not exist."],
                 });
 
+            var userId = http.User.UserId(); // T3: the buyer comes from the token, as in chapter 2
+
+            // FIX (ch07): one coupon per order, only if this customer may use it and has not used it yet.
+            Coupon? coupon = null;
+            if (request.CouponCode is { } code)
+            {
+                coupon = await CouponRules.FindUsableAsync(db, code, userId);
+                if (coupon is null)
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["couponCode"] = ["This coupon code is not valid."],
+                    });
+                if (await db.CouponRedemptions.AnyAsync(r => r.CouponId == coupon.Id && r.UserId == userId))
+                    return CouponRules.AlreadyUsed();
+            }
+
             var order = new Order
             {
-                OwnerId = http.User.UserId(), // T3: the buyer comes from the token, as in chapter 2
-                Total = request.Items.Sum(i => prices[i.ProductId] * i.Quantity),
+                OwnerId = userId,
+                Total = coupon is null ? subtotal.Value : CouponRules.Apply(subtotal.Value, coupon),
                 ShippingAddress = request.ShippingAddress.Trim(),
                 CreatedAt = DateTimeOffset.UtcNow,
             };
             db.Orders.Add(order);
-            await db.SaveChangesAsync();
+            if (coupon is not null)
+                db.CouponRedemptions.Add(new CouponRedemption { CouponId = coupon.Id, UserId = userId, Order = order });
+
+            try
+            {
+                // Order and redemption are saved in one transaction: both or neither.
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateException) when (coupon is not null)
+            {
+                // FIX (ch07): a concurrent checkout redeemed the coupon between our check and our insert.
+                // The unique index on (CouponId, UserId) refused the second row, and the order is not saved.
+                return CouponRules.AlreadyUsed();
+            }
+
             return Results.Ok(new CheckoutResult(order.Id, order.Total));
-        });
+        })
+        // FIX (ch07): a script cannot place thousands of orders (threat T10).
+        .RequireRateLimiting(RateLimits.Checkout);
     }
 
-    private static Dictionary<string, string[]>? Validate(CheckoutRequest request)
+    /// <summary>The cart total from catalog prices, or null if a product does not exist.</summary>
+    internal static async Task<decimal?> SubtotalAsync(IReadOnlyList<CartLine> items, AppDbContext db)
+    {
+        var ids = items.Select(i => i.ProductId).Distinct().ToList();
+        var prices = await db.Products
+            .Where(p => ids.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Price);
+
+        return prices.Count == ids.Count ? items.Sum(i => prices[i.ProductId] * i.Quantity) : null;
+    }
+
+    internal static Dictionary<string, string[]>? Validate(IReadOnlyList<CartLine>? items, string? shippingAddress)
     {
         var errors = new Dictionary<string, string[]>();
 
-        if (request.Items is not { Count: > 0 and <= MaxLines })
+        if (items is not { Count: > 0 and <= MaxLines })
             errors["items"] = [$"A cart must contain between 1 and {MaxLines} lines."];
-        else if (request.Items.Any(i => i.Quantity is < 1 or > MaxQuantityPerLine))
+        else if (items.Any(i => i.Quantity is < 1 or > MaxQuantityPerLine))
             errors["items"] = [$"Each quantity must be between 1 and {MaxQuantityPerLine}."];
 
-        if (string.IsNullOrWhiteSpace(request.ShippingAddress) || request.ShippingAddress.Length > 200)
+        if (string.IsNullOrWhiteSpace(shippingAddress) || shippingAddress.Length > 200)
             errors["shippingAddress"] = ["A shipping address of at most 200 characters is required."];
 
         return errors.Count == 0 ? null : errors;

@@ -7,6 +7,10 @@ public sealed class User
     public required string PasswordHash { get; set; }
     public required string Role { get; set; } // "Customer" or "Admin"
     public required string Email { get; set; }
+
+    // FIX (ch08): the same two fields ASP.NET Core Identity keeps for lockout.
+    public int AccessFailedCount { get; set; }
+    public DateTimeOffset? LockoutEnd { get; set; }
 }
 
 public sealed class Order
@@ -33,4 +37,22 @@ public sealed class Review
     public required string Author { get; set; }
     public required string Text { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+// Chapter 7: discount coupons. Every coupon is once per customer; some are assigned to one customer only.
+public sealed class Coupon
+{
+    public int Id { get; set; }
+    public required string Code { get; set; }
+    public int PercentOff { get; set; } // 1-100
+    public int? AssignedToUserId { get; set; } // null = any customer may use it
+}
+
+public sealed class CouponRedemption
+{
+    public int Id { get; set; }
+    public int CouponId { get; set; }
+    public int UserId { get; set; }
+    public int OrderId { get; set; }
+    public Order? Order { get; set; }
 }
