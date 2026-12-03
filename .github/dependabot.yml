@@ -14,3 +14,11 @@ updates:
         patterns:
           - "Microsoft.AspNetCore.*"
           - "Microsoft.EntityFrameworkCore*"
+
+  # FIX (ch09): actions are pinned to commit SHAs, so updates must come from a bot, not from a moving tag.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5

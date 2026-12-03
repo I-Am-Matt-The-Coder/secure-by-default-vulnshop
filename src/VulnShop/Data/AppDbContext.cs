@@ -11,6 +11,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<CouponRedemption> CouponRedemptions => Set<CouponRedemption>();
+    public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,6 +24,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         // FIX (ch07): "once per customer" is a business rule, so the database enforces it.
         // Two concurrent checkouts with the same coupon cannot both insert this row.
         modelBuilder.Entity<CouponRedemption>().HasIndex(r => new { r.CouponId, r.UserId }).IsUnique();
+
+        // FIX (ch09): a payment event id is processed once, even when two deliveries arrive at the same time.
+        modelBuilder.Entity<ProcessedWebhookEvent>().HasIndex(e => e.EventId).IsUnique();
     }
 
     public static void Seed(AppDbContext db)

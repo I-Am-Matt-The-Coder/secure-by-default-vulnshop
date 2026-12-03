@@ -1,0 +1,10 @@
+root = true
+
+[*.cs]
+# FIX (ch09): insecure deserializer settings break the build. These rules ship with the .NET SDK
+# but are disabled by default. The vulnerable chapter 9 code suppresses them on purpose, with a comment.
+dotnet_diagnostic.CA2326.severity = error # Do not use TypeNameHandling values other than None
+dotnet_diagnostic.CA2327.severity = error # Do not use insecure JsonSerializerSettings
+dotnet_diagnostic.CA2328.severity = error # Ensure that JsonSerializerSettings are secure
+dotnet_diagnostic.CA2329.severity = error # Do not deserialize with JsonSerializer using an insecure configuration
+dotnet_diagnostic.CA2330.severity = error # Ensure that JsonSerializer has a secure configuration when deserializing

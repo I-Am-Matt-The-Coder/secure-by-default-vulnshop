@@ -7,9 +7,11 @@ using VulnShop.Auth;
 using VulnShop.Data;
 using VulnShop.Features.Accounts;
 using VulnShop.Features.Admin;
+using VulnShop.Features.Cart;
 using VulnShop.Features.Checkout;
 using VulnShop.Features.Coupons;
 using VulnShop.Features.Orders;
+using VulnShop.Features.Payments;
 using VulnShop.Features.Products;
 using VulnShop.Features.Receipts;
 using VulnShop.Features.Reviews;
@@ -112,6 +114,10 @@ var vulnerableCh08 = app.MapGroup("/vulnerable/ch08").RequireNaiveJwt();
 vulnerableCh08.MapVulnerableLogin();
 vulnerableCh08.MapVulnerableTokenEndpoints();
 
+var vulnerableCh09 = app.MapGroup("/vulnerable/ch09").RequireAuthorization();
+vulnerableCh09.MapVulnerableSavedCart();
+vulnerableCh09.MapVulnerablePaymentWebhook();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -126,6 +132,8 @@ api.MapReviewPage();
 api.MapExport();
 api.MapCoupons();
 api.MapMe();
+api.MapSavedCart();
+api.MapPaymentWebhook();
 
 app.Run();
 

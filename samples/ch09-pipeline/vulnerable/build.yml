@@ -1,0 +1,27 @@
+# VULNERABLE (ch09): a build-and-publish workflow as many teams first write it.
+# - Actions pinned to tags (or a branch): whoever controls the action's repository decides what runs here.
+# - No permissions block: the GITHUB_TOKEN gets the repository's default permissions.
+# - pull_request_target checks out the pull request's code and builds it with secrets in reach.
+# - The pull request title is pasted into a shell script (script injection).
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: some-org/changed-files@main
+      - run: echo "Building ${{ github.event.pull_request.title }}"
+      - run: dotnet test
+      - run: dotnet publish src/VulnShop -c Release -o out
+      - run: dotnet nuget push out/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }}

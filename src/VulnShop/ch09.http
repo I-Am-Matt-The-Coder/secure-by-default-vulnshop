@@ -1,0 +1,47 @@
+### Chapter 9: Software or Data Integrity Failures. Run with the VS Code REST Client, Rider or Visual Studio.
+### Delete vulnshop.db first if you ran an earlier chapter: orders have a new PaidAt column and there is a new table.
+### The gadget payload and signed webhooks need a shell: see samples/ch09-integrity/gadget-cart.sh and send-webhook.sh.
+@host = http://localhost:5075
+
+### 0. Log in as alice and copy the access_token into @token below
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = paste-alices-token-here
+
+### 1. Vulnerable save: the "saved cart" is base64 JSON with Json.NET "$type" names. Decode it and look.
+POST {{host}}/vulnerable/ch09/cart/save
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "lines": [ { "kind": "product", "productId": 3, "quantity": 2 } ], "metadata": { "note": "birthday" } }
+
+### 2. Fixed save: the saved cart is a Data Protection token. Opaque, authenticated, valid 30 days, alice's only.
+POST {{host}}/api/cart/save
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "lines": [ { "kind": "product", "productId": 3, "quantity": 2 }, { "kind": "giftcard", "amount": 25 } ], "metadata": { "note": "birthday" } }
+
+### 3. Fixed restore: paste the token from request 2 (200). Change one character and send it again (400).
+POST {{host}}/api/cart/restore
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "cart": "paste-the-token-from-request-2" }
+
+### 4. Vulnerable webhook: no token, no signature, and order 3 is now paid (200)
+POST {{host}}/vulnerable/ch09/webhooks/payments
+Content-Type: application/json
+
+{ "id": "evt_fake", "type": "payment.succeeded", "orderId": 3, "amount": 0.01 }
+
+### 5. Fixed webhook: the same request without a valid Payment-Signature gets 401
+POST {{host}}/api/webhooks/payments
+Content-Type: application/json
+Payment-Signature: t=1767225600,v1=0000000000000000000000000000000000000000000000000000000000000000
+
+{ "id": "evt_fake", "type": "payment.succeeded", "orderId": 3, "amount": 0.01 }

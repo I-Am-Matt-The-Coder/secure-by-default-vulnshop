@@ -47,8 +47,7 @@ public static partial class ExportEndpoints
 
     private static async Task<string> WriteOrdersCsv(AppDbContext db, IConfiguration config)
     {
-        var work = Path.Combine(ExportDirectory(config), $"work-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(work);
+        var work = new ExportOptions { Directory = Path.Combine(ExportDirectory(config), $"work-{Guid.NewGuid():N}") }.Directory;
         var csv = new StringBuilder("Id,OwnerId,Total,CreatedAt\n");
         foreach (var o in await db.Orders.AsNoTracking().ToListAsync())
             csv.Append($"{o.Id},{o.OwnerId},{o.Total},{o.CreatedAt:O}\n");

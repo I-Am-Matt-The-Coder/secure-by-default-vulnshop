@@ -21,6 +21,9 @@ public sealed class Order
     public decimal Total { get; set; }
     public required string ShippingAddress { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    // Chapter 9: set when the payment provider's webhook says the order was paid.
+    public DateTimeOffset? PaidAt { get; set; }
 }
 
 public sealed class Product
@@ -55,4 +58,12 @@ public sealed class CouponRedemption
     public int UserId { get; set; }
     public int OrderId { get; set; }
     public Order? Order { get; set; }
+}
+
+// Chapter 9: every payment webhook event we have processed, so a replayed delivery is processed only once.
+public sealed class ProcessedWebhookEvent
+{
+    public int Id { get; set; }
+    public required string EventId { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
 }

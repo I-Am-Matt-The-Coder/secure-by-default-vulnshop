@@ -43,6 +43,7 @@ dotnet test
 | 6 | A05 Injection (`src/VulnShop/ch06.http`: SQL injection, stored XSS, command injection) | available |
 | 7 | A06 Insecure Design (`src/VulnShop/ch07.http`: coupon stacking, race conditions, rate limits) | available |
 | 8 | A07 Authentication Failures (`src/VulnShop/ch08.http`: user enumeration, lockout, forged JWTs) | available |
+| 9 | A08 Software or Data Integrity Failures (`src/VulnShop/ch09.http`, `samples/ch09-integrity`, `samples/ch09-pipeline`: deserialization gadget, unsigned webhooks, CI pipeline policy) | available |
 | more | one chapter at a time | coming soon |
 
 The explanations, the attacks walked through step by step and the checklists are in the book.
