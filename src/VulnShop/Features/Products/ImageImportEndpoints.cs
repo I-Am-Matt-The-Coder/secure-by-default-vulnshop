@@ -24,11 +24,13 @@ public static class ImageImportEndpoints
     // size and content-type limits, and no echo of the response body.
     public static void MapImageImport(this RouteGroupBuilder group) =>
         group.MapPost("/products/import-image", async (
-            ImportImageRequest request, IHttpClientFactory factory, IOptions<OutboundUrlOptions> options, ILogger<ImportImageRequest> logger) =>
+            ImportImageRequest request, IHttpClientFactory factory, IOptions<OutboundUrlOptions> options, SecurityEvents events) =>
         {
             if (!OutboundUrlPolicy.TryValidate(request.Url, options.Value, out var uri, out var error))
             {
-                logger.LogWarning("Blocked outbound image import to {Url}: {Reason}", request.Url, error);
+                // FIX (ch10): log the host and the reason, not the URL. A URL can carry credentials
+                // (https://user:password@...), tokens in the query string, or a customer's data.
+                events.OutboundUrlBlocked(Uri.TryCreate(request.Url, UriKind.Absolute, out var rejected) ? rejected.IdnHost : null, error!);
                 return Results.Problem(error, statusCode: StatusCodes.Status400BadRequest);
             }
 

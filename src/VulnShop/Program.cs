@@ -34,6 +34,9 @@ var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Vu
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
+// FIX (ch10): named security events (logs + a counter), redaction of personal data and secrets, JSON logs outside Development.
+builder.AddSecurityLogging();
+
 // Chapter 6: the reviews page is a Razor component rendered from a minimal API endpoint.
 builder.Services.AddRazorComponents();
 
@@ -118,6 +121,10 @@ var vulnerableCh09 = app.MapGroup("/vulnerable/ch09").RequireAuthorization();
 vulnerableCh09.MapVulnerableSavedCart();
 vulnerableCh09.MapVulnerablePaymentWebhook();
 
+var vulnerableCh10 = app.MapGroup("/vulnerable/ch10").RequireAuthorization();
+vulnerableCh10.MapVulnerableLoggingLogin();
+vulnerableCh10.MapVulnerableRoleChange();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -134,6 +141,7 @@ api.MapCoupons();
 api.MapMe();
 api.MapSavedCart();
 api.MapPaymentWebhook();
+api.MapRoleChange();
 
 app.Run();
 

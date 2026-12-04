@@ -12,6 +12,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<CouponRedemption> CouponRedemptions => Set<CouponRedemption>();
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    // FIX (ch10): the audit trail is append-only, at least as far as this application is concerned.
+    // In production the database account should also lack UPDATE and DELETE on that table (section 10.4).
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RejectAuditChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RejectAuditChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void RejectAuditChanges()
+    {
+        if (ChangeTracker.Entries<AuditEvent>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Audit events are append-only: they cannot be modified or deleted.");
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +48,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         // FIX (ch09): a payment event id is processed once, even when two deliveries arrive at the same time.
         modelBuilder.Entity<ProcessedWebhookEvent>().HasIndex(e => e.EventId).IsUnique();
+
+        // Chapter 10: SQLite cannot order by DateTimeOffset, so the audit query orders by Id (insertion order).
+        modelBuilder.Entity<AuditEvent>().HasIndex(e => e.Target);
     }
 
     public static void Seed(AppDbContext db)

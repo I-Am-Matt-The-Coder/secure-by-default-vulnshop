@@ -67,3 +67,16 @@ public sealed class ProcessedWebhookEvent
     public required string EventId { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
 }
+
+// FIX (ch10): the security audit trail. One row per privileged action: who, what, to what, when,
+// and the trace id that links it to the request's logs. Rows are only ever added (see AppDbContext).
+public sealed class AuditEvent
+{
+    public long Id { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+    public int ActorId { get; set; }
+    public required string Action { get; set; }   // e.g. "user.role_changed"
+    public required string Target { get; set; }   // e.g. "user:2"
+    public required string Details { get; set; }  // e.g. "Customer -> Admin"
+    public string? TraceId { get; set; }
+}

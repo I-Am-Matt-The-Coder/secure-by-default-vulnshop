@@ -8,3 +8,7 @@ dotnet_diagnostic.CA2327.severity = error # Do not use insecure JsonSerializerSe
 dotnet_diagnostic.CA2328.severity = error # Ensure that JsonSerializerSettings are secure
 dotnet_diagnostic.CA2329.severity = error # Do not deserialize with JsonSerializer using an insecure configuration
 dotnet_diagnostic.CA2330.severity = error # Ensure that JsonSerializer has a secure configuration when deserializing
+
+# FIX (ch10): log message templates must be constants. Interpolated templates break structured logging
+# and let user input forge log lines. The vulnerable chapter 10 login suppresses it on purpose, with a comment.
+dotnet_diagnostic.CA2254.severity = error # Template should be a static expression

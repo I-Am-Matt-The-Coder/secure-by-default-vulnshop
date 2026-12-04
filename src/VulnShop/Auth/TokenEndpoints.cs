@@ -16,7 +16,7 @@ public static class TokenEndpoints
     public static void MapTokenEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/auth/token", async (LoginRequest request, AppDbContext db, IConfiguration config,
-            IPasswordHasher<User> hasher, TimeProvider time) =>
+            IPasswordHasher<User> hasher, TimeProvider time, SecurityEvents events) =>
         {
             var now = time.GetUtcNow();
             var user = await db.Users.SingleOrDefaultAsync(u => u.UserName == request.UserName);
@@ -26,17 +26,26 @@ public static class TokenEndpoints
             if (user is null)
             {
                 hasher.VerifyHashedPassword(LoginProtection.DummyUser, LoginProtection.DummyHash, request.Password);
+                // FIX (ch10): the reason goes to the log, never to the caller. The user name is classified
+                // as personal data, so it is pseudonymized before it reaches any log sink.
+                events.LoginFailed(request.UserName, "unknown user");
                 return LoginProtection.Rejected();
             }
 
             // FIX (ch08): a locked account is not even checked, and the answer is the same 401 as a wrong password.
-            if (user.LockoutEnd is { } lockoutEnd && lockoutEnd > now) return LoginProtection.Rejected();
+            if (user.LockoutEnd is { } lockoutEnd && lockoutEnd > now)
+            {
+                events.LoginFailed(user.UserName, "locked out");
+                return LoginProtection.Rejected();
+            }
 
             var result = hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (result == PasswordVerificationResult.Failed)
             {
                 LoginProtection.RecordFailure(user, now);
                 await db.SaveChangesAsync();
+                events.LoginFailed(user.UserName, "wrong password");
+                if (user.LockoutEnd is { } until && until > now) events.AccountLockedOut(user.UserName, until);
                 return LoginProtection.Rejected();
             }
 
@@ -48,6 +57,7 @@ public static class TokenEndpoints
                 user.PasswordHash = hasher.HashPassword(user, request.Password);
 
             await db.SaveChangesAsync();
+            events.LoginSucceeded(user.Id); // FIX (ch10): the user id, never the token.
             return Results.Ok(new { access_token = IssueToken(user, config, TimeSpan.FromMinutes(30)) });
         })
         .AllowAnonymous()
@@ -69,6 +79,32 @@ public static class TokenEndpoints
                 return Results.Json(new { error = "Wrong password." }, statusCode: StatusCodes.Status401Unauthorized);
 
             return Results.Ok(new { access_token = IssueToken(user, config, TimeSpan.FromDays(7)) });
+        }).AllowAnonymous();
+
+    // VULNERABLE (ch10): the same login, with the logging a tired developer adds to debug a support ticket.
+    // - The whole request is logged. LoginRequest is a record, and a record's ToString() prints every property,
+    //   so the password lands in the log in plain text.
+    // - The issued token is logged too: anyone who can read the logs can be anyone who logged in.
+    // - The user name is interpolated into the message, so a name with a line break forges a log line.
+    public static void MapVulnerableLoggingLogin(this RouteGroupBuilder group) =>
+        group.MapPost("/auth/token", async (LoginRequest request, AppDbContext db, IConfiguration config,
+            IPasswordHasher<User> hasher, ILoggerFactory loggers) =>
+        {
+            var log = loggers.CreateLogger("VulnShop.Auth");
+#pragma warning disable CA2254 // VULNERABLE (ch10) on purpose: the template is built from user input.
+            log.LogInformation($"Login attempt: {request}");
+
+            var user = await db.Users.SingleOrDefaultAsync(u => u.UserName == request.UserName);
+            if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+            {
+                log.LogWarning($"Login failed for {request.UserName}");
+                return Results.Unauthorized();
+            }
+
+            var token = IssueToken(user, config, TimeSpan.FromMinutes(30));
+            log.LogInformation($"Login succeeded for {user.UserName} <{user.Email}>, token {token}");
+#pragma warning restore CA2254
+            return Results.Ok(new { access_token = token });
         }).AllowAnonymous();
 
     public static string IssueToken(User user, IConfiguration config, TimeSpan lifetime)

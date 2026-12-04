@@ -13,7 +13,9 @@ that exists, so the model cannot claim a fix that nobody verifies.
 - **External image hosts**: fetched by the server when a manager imports a product image.
 - **Configuration**: `appsettings*.json` and environment variables, including the JWT signing key.
 
-Trust boundaries: (B1) internet to API, (B2) API to database, (B3) API to external hosts, (B4) API to configuration and secrets.
+- **Logs and metrics** (chapter 10): structured logs and security event counters, shipped to a log platform that many people and tools can read.
+
+Trust boundaries: (B1) internet to API, (B2) API to database, (B3) API to external hosts, (B4) API to configuration and secrets, (B5) API to logs and monitoring.
 
 ## 2-3. What can go wrong, and what are we going to do about it?
 
@@ -31,7 +33,7 @@ Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter 
 | T8 | Information disclosure | API errors (B1) | Stack traces, Swagger or detailed errors are exposed in production | Per-environment configuration, ProblemDetails | open | | ch03, ch11 |
 | T9 | Spoofing | `/auth/token` (B1) | Password guessing and credential stuffing against the login endpoint, helped by different answers for unknown users and wrong passwords | One 401 for every failure (same hashing cost for unknown users), lockout after 5 failures for 5 minutes, sliding-window rate limit per client address | mitigated | Ch08AuthenticationFailuresTests.Fixed_login_locks_the_account_after_five_failures | ch08 (MFA or passkeys need Identity; see section 8.5) |
 | T10 | Denial of service | Checkout (B1) | A script creates thousands of orders | Sliding-window rate limit per user, 429 with Retry-After | mitigated | Ch07InsecureDesignTests.Fixed_checkout_is_rate_limited_per_user | ch07 |
-| T11 | Repudiation | Orders, admin (B2) | A customer or admin denies an action and nobody can prove it | Security audit log with user, action and time | open | | ch10 |
+| T11 | Repudiation | Orders, admin (B2) | A customer or admin denies an action and nobody can prove it | Append-only audit trail (actor, action, target, time, trace id) saved in the same transaction as the change; security events with stable event ids | mitigated | Ch10LoggingAlertingTests.Fixed_role_change_is_recorded_in_the_audit_trail | ch10 (role changes today; every new privileged action adds its audit record) |
 | T12 | Tampering | Dependencies | A compromised NuGet package runs inside the API | NuGet audit as build errors, lock files, package source mapping | mitigated | Ch04SupplyChainTests.Fixed_config_restores_the_internal_package | ch04 |
 | T13 | Information disclosure | Users table (B2) | A leaked database reveals passwords, because they are stored as fast unsalted hashes | Identity PasswordHasher (salted PBKDF2); legacy hashes upgraded at login | mitigated | Ch05CryptographicFailuresTests.Fixed_registration_stores_salted_pbkdf2_hashes | ch05 |
 | T14 | Information disclosure | Receipt links (B1) | A shared receipt link is edited to open another customer's receipt and address | Data Protection time-limited tokens with a purpose string | mitigated | Ch05CryptographicFailuresTests.Fixed_forged_receipt_token_returns_404 | ch05 |
@@ -44,6 +46,8 @@ Status values: `mitigated` (fix and test in VulnShop), `open` (planned, chapter 
 | T21 | Tampering | Saved cart (B1) | A saved cart returned by the client names .NET types, and deserializing it runs their constructors and setters (insecure deserialization) | Cart protected with Data Protection (encrypted, authenticated, expiring, bound to the customer); System.Text.Json with an allowlist of derived types; CA2326-CA2330 as build errors | mitigated | Ch09IntegrityFailuresTests.Fixed_restore_rejects_a_cart_the_server_did_not_issue | ch09 |
 | T22 | Spoofing | Payment webhook (B1) | Anyone who finds the webhook URL marks an order as paid, or replays a genuine delivery | HMAC-SHA256 signature over timestamp and raw body, constant-time comparison, 5-minute tolerance, event id processed once, amount checked against the order | mitigated | Ch09IntegrityFailuresTests.Fixed_webhook_rejects_an_unsigned_event | ch09 |
 | T23 | Tampering | Build pipeline | A compromised third-party action, or a pull request run with secrets, changes what is built and shipped | Actions pinned to commit SHAs, read-only GITHUB_TOKEN by default, no pull_request_target with PR code, no untrusted expressions in scripts, signed build provenance | mitigated | Ch09IntegrityFailuresTests.Fixed_sample_workflow_passes_the_pipeline_policy | ch09 (VulnShop has no workflow of its own yet; the policy test checks any that is added) |
+| T24 | Information disclosure | Logs (B5) | Passwords, tokens or customers' personal data are written to the logs, where many more people and systems can read them than the database | Named security events with constant templates; personal data classified and pseudonymized (HMAC), secrets erased; never log request objects or tokens | mitigated | Ch10LoggingAlertingTests.Fixed_login_never_logs_the_password_the_token_or_the_user_name | ch10 |
+| T25 | Tampering | Logs (B5) | User input with line breaks forges log entries that mislead an investigation | Constant message templates (CA2254 as an error), values as structured parameters, JSON console logs outside Development | mitigated | Ch10LoggingAlertingTests.Fixed_login_keeps_the_template_constant_and_the_forged_text_out_of_the_log | ch10 |
 
 ## 4. Did we do a good enough job?
 

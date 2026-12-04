@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Logging;
 using VulnShop.Features.Products;
 
 namespace VulnShop.Tests;
@@ -30,10 +32,15 @@ public class VulnShopFactory : WebApplicationFactory<Program>
         // Chapter 8 limits logins per client address; every test client shares one address, so the default is generous.
         builder.UseSetting("RateLimits:Login:PermitLimit", "1000");
         foreach (var (key, value) in Settings) builder.UseSetting(key, value);
+        // Chapter 10: keep every log record in memory, after redaction, so tests can read what a log sink would see.
+        builder.ConfigureLogging(logging => logging.AddFakeLogging());
         builder.ConfigureTestServices(services =>
             services.AddHttpClient(ImageImportEndpoints.NaiveClient)
                 .ConfigurePrimaryHttpMessageHandler(() => NaiveOutbound));
     }
+
+    /// <summary>Every log record the app wrote, as a log sink receives it (after redaction).</summary>
+    public FakeLogCollector Logs => Services.GetFakeLogCollector();
 
     public async Task<HttpClient> ClientFor(string userName)
     {

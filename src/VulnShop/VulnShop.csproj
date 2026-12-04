@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Compliance.Redaction" Version="10.11.1" />
+    <PackageReference Include="Microsoft.Extensions.Telemetry" Version="10.11.1" />
     <!-- Chapter 9: only the vulnerable saved cart uses Json.NET, to show TypeNameHandling. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>

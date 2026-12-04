@@ -33,12 +33,15 @@ public static class PaymentWebhookEndpoints
 
     public static void MapPaymentWebhook(this RouteGroupBuilder group) =>
         group.MapPost("/webhooks/payments", async (HttpRequest request, AppDbContext db, IConfiguration config,
-            TimeProvider clock, ILoggerFactory loggers) =>
+            TimeProvider clock, SecurityEvents events) =>
         {
-            var log = loggers.CreateLogger("VulnShop.Payments");
 
             // FIX (ch09): no secret configured means no payments accepted. Fail closed, never "skip the check".
-            if (config[SecretKey] is not { Length: >= 32 } secret) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (config[SecretKey] is not { Length: >= 32 } secret)
+            {
+                events.WebhookSecretMissing("payments"); // FIX (ch10): a Critical event, and a page for whoever is on call.
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
 
             // FIX (ch09): verify the raw body, byte for byte, before parsing anything.
             using var reader = new StreamReader(request.Body);
@@ -46,7 +49,7 @@ public static class PaymentWebhookEndpoints
             var now = clock.GetUtcNow();
             if (!WebhookSignature.IsValid(request.Headers[WebhookSignature.HeaderName], body, secret, now))
             {
-                log.LogWarning("Payment webhook rejected: missing, invalid or expired signature.");
+                events.WebhookSignatureRejected("payments");
                 return Results.Unauthorized();
             }
 
@@ -60,7 +63,7 @@ public static class PaymentWebhookEndpoints
             // FIX (ch09): a genuine event can still be about the wrong thing. The amount must match the order.
             if (order is null || order.Total != evt.Amount)
             {
-                log.LogWarning("Payment event {EventId} does not match order {OrderId}.", evt.Id, evt.OrderId);
+                events.WebhookEventMismatch(evt.Id, evt.OrderId);
                 return Results.UnprocessableEntity();
             }
 

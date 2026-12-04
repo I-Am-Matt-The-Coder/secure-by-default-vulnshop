@@ -1,0 +1,70 @@
+### Chapter 10: Security Logging and Alerting Failures. Run with the VS Code REST Client, Rider or Visual Studio.
+### Keep the terminal running VulnShop visible: in this chapter the interesting output is the log, not the response.
+### Delete vulnshop.db first if you ran an earlier chapter: there is a new AuditEvents table.
+@host = http://localhost:5075
+
+### 1. Vulnerable login: look at the console. The password, the email and the token are all in the log.
+POST {{host}}/vulnerable/ch10/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+### 2. Vulnerable login, forged log line: the "\n" in the user name starts a new, fake log entry.
+POST {{host}}/vulnerable/ch10/auth/token
+Content-Type: application/json
+
+{ "userName": "nobody\ninfo: VulnShop.Auth[0]\n      Login succeeded for admin", "password": "x" }
+
+### 3. Fixed login, wrong password (401). The log shows event 1001 with a pseudonym instead of "alice", and no password.
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "wrong" }
+
+### 4. Fixed login, the same forged user name: one event, one line, constant template.
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "nobody\ninfo: VulnShop.Auth[0]\n      Login succeeded for admin", "password": "x" }
+
+### 5. Log in as admin and copy the access_token into @adminToken below
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "admin", "password": "admin-password" }
+
+###
+@adminToken = paste-the-admin-token-here
+
+### 6. Vulnerable role change: bob is now an admin (204), and nothing anywhere says who did it.
+POST {{host}}/vulnerable/ch10/admin/users/2/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "Admin" }
+
+### 7. Fixed role change: back to Customer (204), with an audit record and event 1501.
+POST {{host}}/api/admin/users/2/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "Customer" }
+
+### 8. The audit trail for bob: one entry (the fixed change). The vulnerable change in request 6 is not there.
+GET {{host}}/api/admin/audit?target=user:2
+Authorization: Bearer {{adminToken}}
+
+### 9. Alice tries the admin API: 403, and event 1101 "Access denied" in the log.
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@aliceToken = paste-alices-token-here
+
+###
+GET {{host}}/api/admin/users
+Authorization: Bearer {{aliceToken}}
+
+### 10. Watch the counters live (needs the dotnet-counters tool): dotnet-counters monitor -n VulnShop --counters VulnShop.Security

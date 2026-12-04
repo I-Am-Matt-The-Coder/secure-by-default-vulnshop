@@ -47,6 +47,10 @@ public static class RateLimits
                     : TimeSpan.FromSeconds(WindowOf(policy).WindowSeconds / (double)SegmentsPerWindow);
                 context.HttpContext.Response.Headers.RetryAfter =
                     ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
+                // FIX (ch10): one rejection is a busy customer. A thousand are an alert.
+                context.HttpContext.RequestServices.GetRequiredService<SecurityEvents>().RateLimited(
+                    policy ?? "default", context.HttpContext.User.FindFirstValue("sub"), context.HttpContext.Request.Path);
                 return ValueTask.CompletedTask;
             };
 
