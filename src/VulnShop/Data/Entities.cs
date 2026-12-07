@@ -88,3 +88,23 @@ public sealed class AuditEvent
     public required string Details { get; set; }  // e.g. "Customer -> Admin"
     public string? TraceId { get; set; }
 }
+
+// Chapter 13: the customer's address book (shipped after the rest of the book, before the pentest).
+public sealed class Address
+{
+    public int Id { get; set; }
+    public int OwnerId { get; set; }
+    public required string Label { get; set; }        // "Home", "Office"
+    public required string Recipient { get; set; }
+    public required string Line1 { get; set; }
+    public required string City { get; set; }
+    public required string PostalCode { get; set; }
+    public required string Country { get; set; }      // ISO 3166 alpha-2
+    public string? Phone { get; set; }
+
+    // Set by the courier's address check, never by the customer.
+    public bool IsVerified { get; set; }
+
+    // Internal: written by customer service for the courier ("gate code 4821, dog is friendly").
+    public string? CourierNotes { get; set; }
+}

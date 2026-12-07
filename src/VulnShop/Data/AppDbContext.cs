@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CouponRedemption> CouponRedemptions => Set<CouponRedemption>();
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<Address> Addresses => Set<Address>();
 
     // FIX (ch10): the audit trail is append-only, at least as far as this application is concerned.
     // In production the database account should also lack UPDATE and DELETE on that table (section 10.4).
@@ -95,6 +96,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         db.Coupons.AddRange(
             new Coupon { Code = "WELCOME10", PercentOff = 10 },
             new Coupon { Code = "VIP-4821", PercentOff = 50, AssignedToUserId = bob.Id });
+        db.SaveChanges();
+
+        // Address book used in chapter 13. Ids: 1 (alice), 2 (bob).
+        db.Addresses.AddRange(
+            new Address { OwnerId = alice.Id, Label = "Home", Recipient = "Alice", Line1 = "Via Roma 1", City = "Milano", PostalCode = "20121", Country = "IT", IsVerified = true },
+            new Address
+            {
+                OwnerId = bob.Id, Label = "Home", Recipient = "Bob", Line1 = "Corso Italia 9", City = "Torino", PostalCode = "10128",
+                Country = "IT", Phone = "+39 011 0000000", IsVerified = true, CourierNotes = "Gate code 4821. Leave with the concierge.",
+            });
         db.SaveChanges();
     }
 }

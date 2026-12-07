@@ -18,6 +18,7 @@ public static class RateLimits
     public const string Checkout = "checkout";
     public const string CouponCheck = "coupon-check";
     public const string Login = "login";
+    public const string Assistant = "assistant";
     private const int SegmentsPerWindow = 6; // a 60-second window slides every 10 seconds
 
     public static IServiceCollection AddVulnShopRateLimits(this IServiceCollection services, IConfiguration config)
@@ -25,6 +26,7 @@ public static class RateLimits
         var checkout = Read(config, "Checkout", permitLimit: 10);
         var couponCheck = Read(config, "CouponCheck", permitLimit: 5);
         var login = Read(config, "Login", permitLimit: 10);
+        var assistant = Read(config, "Assistant", permitLimit: 10);
 
         return services.AddRateLimiter(options =>
         {
@@ -32,6 +34,7 @@ public static class RateLimits
             {
                 CouponCheck => couponCheck,
                 Login => login,
+                Assistant => assistant,
                 _ => checkout,
             };
 
@@ -56,6 +59,8 @@ public static class RateLimits
 
             options.AddPolicy(Checkout, http => PerCaller(http, checkout));
             options.AddPolicy(CouponCheck, http => PerCaller(http, couponCheck));
+            // FIX (ch12): every question costs real money at the model provider. One bucket per customer.
+            options.AddPolicy(Assistant, http => PerCaller(http, assistant));
             // FIX (ch08): the login endpoint is anonymous by definition, so its bucket is the client address.
             options.AddPolicy(Login, http => Sliding($"ip:{http.Connection.RemoteIpAddress}", login));
         });

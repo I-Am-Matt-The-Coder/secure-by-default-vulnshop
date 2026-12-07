@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using VulnShop.Auth;
 using VulnShop.Data;
 using VulnShop.Features.Accounts;
+using VulnShop.Features.Addresses;
 using VulnShop.Features.Admin;
+using VulnShop.Features.Assistant;
 using VulnShop.Features.Cart;
 using VulnShop.Features.Checkout;
 using VulnShop.Features.Coupons;
@@ -81,6 +84,22 @@ builder.Services.AddHttpClient(ImageImportEndpoints.NaiveClient);
 builder.Services.AddHttpClient(ImageImportEndpoints.HardenedClient, c => c.Timeout = TimeSpan.FromSeconds(10))
     .ConfigurePrimaryHttpMessageHandler(OutboundUrlPolicy.CreateHardenedHandler);
 
+// Chapter 12: the shopping assistant. ScriptedShopModel is an offline stand-in for a real model
+// (see its comments); to try a real one, register its IChatClient here instead.
+builder.Services.Configure<AssistantOptions>(builder.Configuration.GetSection(AssistantOptions.Section));
+builder.Services.AddSingleton<ScriptedShopModel>();
+// VULNERABLE (ch12): function invocation with the library defaults.
+builder.Services.AddKeyedChatClient(AssistantEndpoints.VulnerableClient, sp => sp.GetRequiredService<ScriptedShopModel>())
+    .UseFunctionInvocation();
+// FIX (ch12): a short leash. A question needs at most a couple of tool rounds; an injected loop gets cut off.
+builder.Services.AddKeyedChatClient(AssistantEndpoints.FixedClient, sp => sp.GetRequiredService<ScriptedShopModel>())
+    .UseFunctionInvocation(configure: f =>
+    {
+        f.MaximumIterationsPerRequest = 3;
+        f.MaximumConsecutiveErrorsPerRequest = 1;
+        f.IncludeDetailedErrors = false; // exception messages stay out of the model's context
+    });
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -139,6 +158,12 @@ vulnerableCh11.MapVulnerableScreenedCheckout();
 vulnerableCh11.MapVulnerableCancellation();
 vulnerableCh11.MapVulnerableInvoices();
 
+var vulnerableCh12 = app.MapGroup("/vulnerable/ch12").RequireAuthorization();
+vulnerableCh12.MapVulnerableAssistant();
+
+var vulnerableCh13 = app.MapGroup("/vulnerable/ch13").RequireAuthorization();
+vulnerableCh13.MapVulnerableAddressBook();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -158,6 +183,8 @@ api.MapPaymentWebhook();
 api.MapRoleChange();
 api.MapCancellation();
 api.MapInvoices();
+api.MapAssistant();
+api.MapAddressBook();
 
 app.Run();
 

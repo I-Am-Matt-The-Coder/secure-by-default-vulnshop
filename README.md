@@ -46,7 +46,9 @@ dotnet test
 | 9 | A08 Software or Data Integrity Failures (`src/VulnShop/ch09.http`, `samples/ch09-integrity`, `samples/ch09-pipeline`: deserialization gadget, unsigned webhooks, CI pipeline policy) | available |
 | 10 | A09 Security Logging & Alerting Failures (`src/VulnShop/ch10.http`: secrets in logs, forged log lines, audit trail, security events) | available |
 | 11 | A10 Mishandling of Exceptional Conditions (`src/VulnShop/ch11.http`: fail-open fraud check, half a transaction, leaked render slots, exception events) | available |
-| more | one chapter at a time | coming soon |
+| 12 | Bonus: Securing AI Features (`src/VulnShop/ch12.http`: a tool with the server's hands, prompt injection from a review, a secret in the system prompt, a budget per question) | available |
+| 13 | Case study: closing a pentest report (`docs/pentest-report.md`, `src/VulnShop/ch13.http`: address book BOLA, mass assignment, limits, internal fields) | available |
+| B | Appendix B: Security in CI (`samples/appendix-b`: security analyzers, NuGet audit, ZAP API scan workflow) | available |
 
 The explanations, the attacks walked through step by step and the checklists are in the book.
 Follow [@matt_the_coder](https://x.com/matt_the_coder) for new chapters.

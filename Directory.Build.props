@@ -15,4 +15,10 @@
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
+  <!-- FIX (appendix B): every security analyzer on, not only the default few. CI builds with -warnaserror,
+       so a new CA2xxx, CA3xxx or CA5xxx warning fails the pull request that introduces it. -->
+  <PropertyGroup>
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+  </PropertyGroup>
+
 </Project>

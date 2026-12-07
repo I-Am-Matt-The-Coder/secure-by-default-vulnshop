@@ -34,6 +34,8 @@ public static class JwtValidation
     // VULNERABLE (ch08): the configuration that makes "IDX10500: Signature validation failed" go away.
     // Every line was pasted to fix an error on a Friday afternoon, and together they accept any token at all:
     // unsigned ("alg": "none"), signed with any key, expired, or issued for another API.
+    // Appendix B: CA5404 flags exactly these lines. The suppression is local, names the reason, and is easy to find.
+#pragma warning disable CA5404 // VULNERABLE (ch08) on purpose: the attack in section 8.4 needs this configuration.
     public static TokenValidationParameters Naive() => new()
     {
         ValidateIssuer = false,
@@ -44,6 +46,7 @@ public static class JwtValidation
         NameClaimType = "name",
         RoleClaimType = "role",
     };
+#pragma warning restore CA5404
 
     public static void AddNaiveJwtScheme(this Microsoft.AspNetCore.Authentication.AuthenticationBuilder builder) =>
         builder.AddJwtBearer(NaiveScheme, o =>

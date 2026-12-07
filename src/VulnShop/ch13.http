@@ -1,0 +1,53 @@
+### Chapter 13: the pentest report, replayed. Run with the VS Code REST Client, Rider or Visual Studio.
+@host = http://localhost:5075
+
+### 1. Log in as alice (a normal customer)
+# @name login
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@token = {{login.response.body.access_token}}
+
+### 2. VS-01: alice reads address 2, which belongs to bob, gate code included
+GET {{host}}/vulnerable/ch13/addresses/2
+Authorization: Bearer {{token}}
+
+### 3. VS-02: alice creates an address of her own...
+# @name drop
+POST {{host}}/vulnerable/ch13/addresses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "label": "Drop", "recipient": "Alice", "line1": "Via Torino 5", "city": "Milano", "postalCode": "20123", "country": "IT" }
+
+### ...then moves it into bob's book as his verified "Home"
+PUT {{host}}/vulnerable/ch13/addresses/{{drop.response.body.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerId": 2, "isVerified": true, "label": "Home", "recipient": "Bob", "line1": "Via Torino 5", "city": "Milano", "postalCode": "20123", "country": "IT" }
+
+### 4. VS-04: the list returns ownerId and courierNotes
+GET {{host}}/vulnerable/ch13/addresses
+Authorization: Bearer {{token}}
+
+### 5. Fixed: 404 for bob's address
+GET {{host}}/api/addresses/2
+Authorization: Bearer {{token}}
+
+### 6. Fixed: ownerId and isVerified in the body are ignored
+POST {{host}}/api/addresses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerId": 2, "isVerified": true, "label": "Office", "recipient": "Alice", "line1": "Via Torino 5", "city": "Milano", "postalCode": "20123", "country": "IT" }
+
+### 7. Fixed: VS-03, a label over 40 characters is a 400
+POST {{host}}/api/addresses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "label": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "recipient": "Alice", "line1": "Via Torino 5", "city": "Milano", "postalCode": "20123", "country": "IT" }

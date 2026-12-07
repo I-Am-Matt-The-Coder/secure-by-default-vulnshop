@@ -47,6 +47,13 @@ public sealed partial class SecurityEvents
             .CreateCounter<long>(CounterName, unit: "{event}", description: "Security events, tagged with event.name.");
     }
 
+    /// <summary>FIX (ch12): the assistant's answer contained images or links that the output policy removed.</summary>
+    public void AssistantOutputBlocked(int userId, int removed)
+    {
+        LogAssistantOutputBlocked(userId, removed);
+        Count("assistant.output_blocked");
+    }
+
     public void LoginSucceeded(int userId)
     {
         LogLoginSucceeded(userId);
@@ -124,6 +131,10 @@ public sealed partial class SecurityEvents
         _events.Add(1, new KeyValuePair<string, object?>("event.name", eventName));
 
     // Message templates are constants. User input travels as a parameter, never as part of the template (CA2254).
+    [LoggerMessage(EventId = 1801, EventName = "AssistantOutputBlocked", Level = LogLevel.Warning,
+        Message = "Removed {Removed} images or links from the assistant's answer to user {UserId}")]
+    private partial void LogAssistantOutputBlocked(int userId, int removed);
+
     [LoggerMessage(EventId = 1000, EventName = "LoginSucceeded", Level = LogLevel.Information,
         Message = "Login succeeded for user {UserId}")]
     private partial void LogLoginSucceeded(int userId);

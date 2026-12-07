@@ -1,0 +1,91 @@
+# Appendix B: security checks for VulnShop, one job per layer.
+# Same rules as the chapter 9 pipeline: actions pinned to commit SHAs, read-only token, no secrets for pull requests.
+# Copy to .github/workflows/security.yml; Ch09IntegrityFailuresTests checks every workflow in that folder.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1'   # every Monday: new advisories appear even when the code doesn't change
+
+permissions:
+  contents: read
+
+jobs:
+  # Layer 1: the compiler. Security analyzers at "All", warnings as errors.
+  analyzers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build -c Release -warnaserror
+
+  # Layer 2: the dependencies. NuGet audit fails restore on high and critical (Directory.Build.props, chapter 4);
+  # the report lists every vulnerable package, transitive ones included, for the weekly run.
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet package list --vulnerable --include-transitive
+
+  # Layer 3: the running application. A ZAP API scan against VulnShop in its Production configuration.
+  dast:
+    runs-on: ubuntu-latest
+    needs: [analyzers, dependencies]
+    env:
+      # Throwaway values for a throwaway instance. Real keys never reach a pull request job.
+      Jwt__SigningKey: ci-only-signing-key-0123456789-0123456789-0123456789
+      Logging__RedactionKey: Ifq0brPkt0UqoCYtuaSzDsxoxYijjiDqE0AR+94Q7Y+Z
+      Payments__WebhookSecret: ci-only-webhook-secret-0123456789
+      ConnectionStrings__VulnShop: Data Source=/tmp/vulnshop-ci.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/VulnShop -c Release -o out/app
+
+      # The OpenAPI document exists only in Development (chapter 3), so take it from a short Development run...
+      - name: Export the OpenAPI document
+        run: |
+          mkdir -p zap
+          ASPNETCORE_ENVIRONMENT=Development dotnet out/app/VulnShop.dll --urls http://localhost:5075 &
+          for i in $(seq 1 30); do curl -sf http://localhost:5075/openapi/v1.json -o zap/openapi.json && break; sleep 1; done
+          kill %1
+
+      # ...then scan the configuration customers get (smell PT3: never scan a configuration you don't ship).
+      - name: Start VulnShop (Production)
+        run: |
+          ASPNETCORE_ENVIRONMENT=Production dotnet out/app/VulnShop.dll --urls http://localhost:5075 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:5075/api/products && break; sleep 1; done
+
+      - name: ZAP API scan as a customer
+        run: |
+          TOKEN=$(curl -s -X POST http://localhost:5075/auth/token -H 'Content-Type: application/json' \
+            -d '{"userName":"alice","password":"alice-password"}' | jq -r .access_token)
+          cp samples/appendix-b/zap-rules.conf zap/
+          # Pin the image by digest in your own pipeline (docker pull, then image@sha256:...).
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER_VALUE="Bearer $TOKEN" -e ZAP_AUTH_HEADER_SITE=localhost \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py -t /zap/wrk/openapi.json -f openapi -c zap-rules.conf -r zap-report.html
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report
+          path: zap/zap-report.html
