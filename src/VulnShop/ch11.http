@@ -1,0 +1,73 @@
+### Chapter 11: Mishandling of Exceptional Conditions. Run with the VS Code REST Client, Rider or Visual Studio.
+### Delete vulnshop.db first if you ran an earlier chapter: orders and users have new columns.
+@host = http://localhost:5075
+
+### 1. Log in as alice and copy the access_token into @aliceToken below
+POST {{host}}/auth/token
+Content-Type: application/json
+
+{ "userName": "alice", "password": "alice-password" }
+
+###
+@aliceToken = paste-alices-token-here
+
+### 2. Vulnerable checkout, known reshipping address: 422, the fraud provider declines it.
+POST {{host}}/vulnerable/ch11/checkout
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 10 } ],
+  "shippingAddress": "Parcel Forwarding Hub, Unit 7, Dock Road, Felixstowe" }
+
+### 3. Vulnerable checkout, same address plus a "reference number": the provider refuses the request
+###    (over 100 characters), the exception is swallowed, and the order is accepted (200, "accepted").
+POST {{host}}/vulnerable/ch11/checkout
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 10 } ],
+  "shippingAddress": "Parcel Forwarding Hub, Unit 7, Dock Road, Felixstowe, ref 0000000000000000000000000000000000000000000000000000000000" }
+
+### 4. Fixed checkout, the same request: 202 Accepted, "on_hold". A person reviews it; event 1601 in the log.
+POST {{host}}/api/checkout
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 10 } ],
+  "shippingAddress": "Parcel Forwarding Hub, Unit 7, Dock Road, Felixstowe, ref 0000000000000000000000000000000000000000000000000000000000" }
+
+### 5. Store credit before the attack: 0
+GET {{host}}/api/store-credit
+Authorization: Bearer {{aliceToken}}
+
+### 6. Vulnerable cancellation of order 1, which has already shipped: 500. Run it three times.
+POST {{host}}/vulnerable/ch11/orders/1/cancel
+Authorization: Bearer {{aliceToken}}
+
+### 7. Store credit after three "failed" cancellations: 149.70, and the parcel is still on its way.
+GET {{host}}/api/store-credit
+Authorization: Bearer {{aliceToken}}
+
+### 8. Fixed cancellation of the shipped order: 409 "already shipped", store credit unchanged.
+POST {{host}}/api/orders/1/cancel
+Authorization: Bearer {{aliceToken}}
+
+### 9. Fixed cancellation of order 2 (not shipped): 200 and a refund. Run it again: 409, no second refund.
+POST {{host}}/api/orders/2/cancel
+Authorization: Bearer {{aliceToken}}
+
+### 10. Vulnerable invoice with an unknown language: 500. Run it twice: both render slots are now gone.
+GET {{host}}/vulnerable/ch11/orders/1/invoice?lang=xx
+Authorization: Bearer {{aliceToken}}
+
+### 11. Any invoice on the vulnerable route, for any customer: 503 after a two-second wait, until you restart.
+GET {{host}}/vulnerable/ch11/orders/1/invoice
+Authorization: Bearer {{aliceToken}}
+
+### 12. Fixed invoice, unknown language: 400 with the supported languages. No slot is taken.
+GET {{host}}/api/orders/1/invoice?lang=xx
+Authorization: Bearer {{aliceToken}}
+
+### 13. Fixed invoice: 200 and a (very small) PDF, however many bad requests came before.
+GET {{host}}/api/orders/1/invoice?lang=it
+Authorization: Bearer {{aliceToken}}

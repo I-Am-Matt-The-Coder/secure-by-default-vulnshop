@@ -40,6 +40,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         // SQLite has no native decimal type; store as double for the demo.
         modelBuilder.Entity<Order>().Property(o => o.Total).HasConversion<double>();
         modelBuilder.Entity<Product>().Property(p => p.Price).HasConversion<double>();
+        modelBuilder.Entity<User>().Property(u => u.StoreCredit).HasConversion<double>();
 
         modelBuilder.Entity<Coupon>().HasIndex(c => c.Code).IsUnique();
         // FIX (ch07): "once per customer" is a business rule, so the database enforces it.
@@ -73,7 +74,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         var now = DateTimeOffset.UtcNow;
         db.Orders.AddRange(
-            new Order { OwnerId = alice.Id, Total = 49.90m, ShippingAddress = "Via Roma 1, Milano", CreatedAt = now.AddDays(-3) },
+            // Chapter 11: order 1 has already left the warehouse; order 2 has not.
+            new Order { OwnerId = alice.Id, Total = 49.90m, ShippingAddress = "Via Roma 1, Milano", CreatedAt = now.AddDays(-3), ShippedAt = now.AddDays(-2) },
             new Order { OwnerId = alice.Id, Total = 120.00m, ShippingAddress = "Via Roma 1, Milano", CreatedAt = now.AddDays(-1) },
             new Order { OwnerId = bob.Id, Total = 15.50m, ShippingAddress = "Corso Italia 9, Torino", CreatedAt = now });
         db.SaveChanges();

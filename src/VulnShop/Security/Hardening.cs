@@ -71,6 +71,8 @@ public static class HardeningExtensions
 
         // FIX (ch03): no exception details in responses outside Development, just a ProblemDetails body.
         builder.Services.AddProblemDetails();
+        // FIX (ch11): count every unhandled exception as a security event before the generic 500 is written.
+        builder.Services.AddExceptionHandler<ExceptionEvents>();
 
         // FIX (ch03): an explicit list of origins, no credentials (VulnShop uses bearer tokens, not cookies).
         var origins = builder.Configuration.GetSection($"{HardeningOptions.Section}:AllowedOrigins").Get<string[]>() ?? [];

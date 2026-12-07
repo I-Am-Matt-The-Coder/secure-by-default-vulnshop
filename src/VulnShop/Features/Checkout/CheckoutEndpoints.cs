@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VulnShop.Auth;
 using VulnShop.Data;
 using VulnShop.Features.Coupons;
@@ -15,7 +16,12 @@ public sealed record CartLine(int ProductId, int Quantity);
 // Chapter 7 adds one optional coupon code. One, not a list: stacking is a business decision, not a default.
 public sealed record CheckoutRequest(IReadOnlyList<CartLine> Items, string ShippingAddress, string? CouponCode = null);
 
-public sealed record CheckoutResult(int OrderId, decimal Total);
+// Chapter 11 adds the status: "accepted", or "on_hold" while a person reviews the order.
+public sealed record CheckoutResult(int OrderId, decimal Total, string Status = CheckoutResult.Accepted)
+{
+    public const string Accepted = "accepted";
+    public const string OnHold = "on_hold";
+}
 
 public static class CheckoutEndpoints
 {
@@ -44,21 +50,71 @@ public static class CheckoutEndpoints
         });
     }
 
-    public static void MapCheckout(this RouteGroupBuilder group)
+    public static void MapVulnerableScreenedCheckout(this RouteGroupBuilder group)
     {
-        // FIX (ch01): the request says *what* and *how many*. The price comes from our own catalog,
-        // and every number that crosses the trust boundary is validated before we use it.
-        group.MapPost("/checkout", async (CheckoutRequest request, AppDbContext db, HttpContext http) =>
+        // The chapter 1 checkout with the fraud check added in chapter 11 (coupons left out to keep it short).
+        group.MapPost("/checkout", async (CheckoutRequest request, AppDbContext db, HttpContext http,
+            IFraudScreening fraud, ILoggerFactory loggers) =>
         {
             if (Validate(request.Items, request.ShippingAddress) is { } error)
                 return Results.ValidationProblem(error);
 
             var subtotal = await SubtotalAsync(request.Items, db);
-            if (subtotal is null)
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["items"] = ["One or more products do not exist."],
-                });
+            if (subtotal is null) return Results.ValidationProblem(UnknownProducts);
+
+            var userId = http.User.UserId();
+            var address = request.ShippingAddress.Trim();
+
+            FraudDecision decision;
+            try
+            {
+                decision = await fraud.ScreenAsync(new FraudCheck(userId, subtotal.Value, address), http.RequestAborted);
+            }
+            catch (Exception ex)
+            {
+                // VULNERABLE (ch11): "never lose a sale because the fraud provider is down". Any exception,
+                // including the one an attacker can cause on purpose, approves the order. This is failing open.
+                loggers.CreateLogger("VulnShop.Checkout").LogWarning(ex, "Fraud screening failed, approving the order anyway");
+                decision = FraudDecision.Approve;
+            }
+
+            if (decision == FraudDecision.Decline) return Declined();
+
+            var order = new Order
+            {
+                OwnerId = userId,
+                Total = subtotal.Value,
+                ShippingAddress = address,
+                CreatedAt = DateTimeOffset.UtcNow,
+                OnHold = decision == FraudDecision.Review,
+            };
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+            return Results.Ok(new CheckoutResult(order.Id, order.Total,
+                order.OnHold ? CheckoutResult.OnHold : CheckoutResult.Accepted));
+        });
+    }
+
+    private static Dictionary<string, string[]> UnknownProducts => new()
+    {
+        ["items"] = ["One or more products do not exist."],
+    };
+
+    private static IResult Declined() =>
+        Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "We could not accept this order.");
+
+    public static void MapCheckout(this RouteGroupBuilder group)
+    {
+        // FIX (ch01): the request says *what* and *how many*. The price comes from our own catalog,
+        // and every number that crosses the trust boundary is validated before we use it.
+        group.MapPost("/checkout", async (CheckoutRequest request, AppDbContext db, HttpContext http,
+            IFraudScreening fraud, IOptions<FraudOptions> fraudOptions, SecurityEvents events) =>
+        {
+            if (Validate(request.Items, request.ShippingAddress) is { } error)
+                return Results.ValidationProblem(error);
+
+            var subtotal = await SubtotalAsync(request.Items, db);
+            if (subtotal is null) return Results.ValidationProblem(UnknownProducts);
 
             var userId = http.User.UserId(); // T3: the buyer comes from the token, as in chapter 2
 
@@ -76,12 +132,22 @@ public static class CheckoutEndpoints
                     return CouponRules.AlreadyUsed();
             }
 
+            var total = coupon is null ? subtotal.Value : CouponRules.Apply(subtotal.Value, coupon);
+            var address = request.ShippingAddress.Trim();
+
+            // FIX (ch11): fail closed. If the fraud provider can't answer, the order waits for a person; it is not approved.
+            var decision = await fraud.ScreenOrHoldAsync(new FraudCheck(userId, total, address),
+                TimeSpan.FromMilliseconds(fraudOptions.Value.TimeoutMilliseconds), events, http.RequestAborted);
+            if (decision == FraudDecision.Decline) return Declined();
+
             var order = new Order
             {
                 OwnerId = userId,
-                Total = coupon is null ? subtotal.Value : CouponRules.Apply(subtotal.Value, coupon),
-                ShippingAddress = request.ShippingAddress.Trim(),
+                Total = total,
+                ShippingAddress = address,
                 CreatedAt = DateTimeOffset.UtcNow,
+                // Anything but an explicit Approve holds the order.
+                OnHold = decision != FraudDecision.Approve,
             };
             db.Orders.Add(order);
             if (coupon is not null)
@@ -99,7 +165,9 @@ public static class CheckoutEndpoints
                 return CouponRules.AlreadyUsed();
             }
 
-            return Results.Ok(new CheckoutResult(order.Id, order.Total));
+            return order.OnHold
+                ? Results.Accepted($"/api/orders/{order.Id}", new CheckoutResult(order.Id, order.Total, CheckoutResult.OnHold))
+                : Results.Ok(new CheckoutResult(order.Id, order.Total));
         })
         // FIX (ch07): a script cannot place thousands of orders (threat T10).
         .RequireRateLimiting(RateLimits.Checkout);

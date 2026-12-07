@@ -11,6 +11,9 @@ public sealed class User
     // FIX (ch08): the same two fields ASP.NET Core Identity keeps for lockout.
     public int AccessFailedCount { get; set; }
     public DateTimeOffset? LockoutEnd { get; set; }
+
+    // Chapter 11: refunds of cancelled orders become store credit.
+    public decimal StoreCredit { get; set; }
 }
 
 public sealed class Order
@@ -24,6 +27,11 @@ public sealed class Order
 
     // Chapter 9: set when the payment provider's webhook says the order was paid.
     public DateTimeOffset? PaidAt { get; set; }
+
+    // Chapter 11: the order's life after checkout.
+    public bool OnHold { get; set; }                 // waiting for a manual fraud review
+    public DateTimeOffset? ShippedAt { get; set; }   // set by the warehouse
+    public DateTimeOffset? CancelledAt { get; set; }
 }
 
 public sealed class Product

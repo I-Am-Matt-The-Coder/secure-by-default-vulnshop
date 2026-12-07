@@ -67,6 +67,15 @@ builder.Services.AddSingleton<IAuthorizationHandler, OrderOwnerHandler>();
 // FIX (ch07): per-user rate limits for the endpoints a script would love to call in a loop.
 builder.Services.AddVulnShopRateLimits(builder.Configuration);
 
+// Chapter 11: the external systems checkout and cancellation depend on (simulated), and the invoice renderer.
+builder.Services.Configure<FraudOptions>(builder.Configuration.GetSection(FraudOptions.Section));
+builder.Services.Configure<InvoiceOptions>(builder.Configuration.GetSection(InvoiceOptions.Section));
+builder.Services.AddSingleton<IFraudScreening, SimulatedFraudProvider>();
+builder.Services.AddScoped<IWarehouse, SimulatedWarehouse>();
+builder.Services.AddSingleton<IInvoiceRenderer, TemplateInvoiceRenderer>();
+builder.Services.AddKeyedSingleton<InvoiceRenderSlots>(InvoiceRenderSlots.Vulnerable);
+builder.Services.AddKeyedSingleton<InvoiceRenderSlots>(InvoiceRenderSlots.Fixed);
+
 builder.Services.Configure<OutboundUrlOptions>(builder.Configuration.GetSection("OutboundUrls"));
 builder.Services.AddHttpClient(ImageImportEndpoints.NaiveClient);
 builder.Services.AddHttpClient(ImageImportEndpoints.HardenedClient, c => c.Timeout = TimeSpan.FromSeconds(10))
@@ -125,6 +134,11 @@ var vulnerableCh10 = app.MapGroup("/vulnerable/ch10").RequireAuthorization();
 vulnerableCh10.MapVulnerableLoggingLogin();
 vulnerableCh10.MapVulnerableRoleChange();
 
+var vulnerableCh11 = app.MapGroup("/vulnerable/ch11").RequireAuthorization();
+vulnerableCh11.MapVulnerableScreenedCheckout();
+vulnerableCh11.MapVulnerableCancellation();
+vulnerableCh11.MapVulnerableInvoices();
+
 // Fixed versions.
 var api = app.MapGroup("/api");
 api.MapOrderEndpoints();
@@ -142,6 +156,8 @@ api.MapMe();
 api.MapSavedCart();
 api.MapPaymentWebhook();
 api.MapRoleChange();
+api.MapCancellation();
+api.MapInvoices();
 
 app.Run();
 

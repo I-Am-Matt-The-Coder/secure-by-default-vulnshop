@@ -108,6 +108,18 @@ public sealed partial class SecurityEvents
         Count("user.role_changed");
     }
 
+    public void FraudScreeningUnavailable(string reason)
+    {
+        LogFraudScreeningUnavailable(reason);
+        Count("fraud_screening.unavailable");
+    }
+
+    public void UnhandledException(string exceptionType, string method, string path)
+    {
+        LogUnhandledException(exceptionType, method, path);
+        Count("error.unhandled");
+    }
+
     private void Count(string eventName) =>
         _events.Add(1, new KeyValuePair<string, object?>("event.name", eventName));
 
@@ -151,6 +163,14 @@ public sealed partial class SecurityEvents
     [LoggerMessage(EventId = 1501, EventName = "RoleChanged", Level = LogLevel.Warning,
         Message = "User {ActorId} changed the role of user {UserId} from {OldRole} to {NewRole}")]
     private partial void LogRoleChanged(int actorId, int userId, string oldRole, string newRole);
+
+    [LoggerMessage(EventId = 1601, EventName = "FraudScreeningUnavailable", Level = LogLevel.Warning,
+        Message = "Fraud screening unavailable ({Reason}): order held for review")]
+    private partial void LogFraudScreeningUnavailable(string reason);
+
+    [LoggerMessage(EventId = 1701, EventName = "UnhandledException", Level = LogLevel.Error,
+        Message = "Unhandled {ExceptionType} on {Method} {Path}")]
+    private partial void LogUnhandledException(string exceptionType, string method, string path);
 }
 
 /// <summary>
